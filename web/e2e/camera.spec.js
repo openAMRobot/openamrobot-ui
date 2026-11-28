@@ -18,6 +18,7 @@ test("camera renders an image, reports unknown freshness and releases it", async
     await route.fulfill({ contentType: "image/png", body: PNG });
   });
   await page.goto("/info");
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
   const camera = page.getByRole("region", { name: "Camera viewer" });
   await expect(camera.getByText("Camera paused", { exact: true })).toBeVisible();
   await camera.getByRole("button", { name: "Start camera", exact: true }).click();
@@ -44,6 +45,7 @@ test("camera reports an image failure and can retry", async ({ page }) => {
       : { contentType: "image/png", body: PNG });
   });
   await page.goto("/info");
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
   const camera = page.getByRole("region", { name: "Camera viewer" });
   await camera.getByRole("button", { name: "Start camera", exact: true }).click();
   await expect(camera.getByRole("button", { name: "Camera unavailable" })).toBeVisible();
