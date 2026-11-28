@@ -544,37 +544,34 @@ Accepted external contributions require DCO sign-off and a recorded Individual o
 
 See the organization [IP Policy](https://github.com/openAMRobot/.github/blob/main/IP_POLICY.md), [Contribution Guide](https://github.com/openAMRobot/.github/blob/main/CONTRIBUTING.md), and [Contributor Agreement Process](https://github.com/openAMRobot/.github/blob/main/CLA.md).
 
-## Frontend bundle integrity (#59)
 
-Before launching an updated checkout, all three steps are mandatory:
+### Proposed combined-model viewer (#55)
 
-```bash
-bash scripts/build_frontend.sh
-bash scripts/sync_frontend_to_ros.sh
-bash scripts/build_ros.sh
+The existing Robot Description page retains the platform view and can load a
+combined description received on `/robot_description`. Source the installed
+`openamrobot_description`, `openamrobot_upperbody_description` and
+`openarm_description` packages before starting the existing Flask backend.
+Its existing asset route maps only those installed package shares. A missing
+package, mesh or texture is an error, not evidence that the model loaded fully.
+No source checkout is fetched or Xacro configuration selected by this viewer.
+
+Description Mode sliders change only the local model. Prismatic units are
+metres/millimetres; bounds and local reset positions come from the parsed URDF,
+not a fixed lift travel value. Live Mode remains read-only. Missing, invalid,
+expired or disconnected model measurements are unknown. A model pose is not
+an authoritative robot position or a readiness indication.
+
+Configuration identity, deployed source revision and calibration references
+remain unknown until their owner-approved producer exists. The prototype's
+historical checked-against revision is not a running-revision claim.
+
+Pure resource and bridge checks (without ROS):
+
+```sh
+python3 -m pytest -q ros2/src/openamr_ui_package/test/test_description_resources.py ros2/src/openamr_ui_package/test/test_rosbridge_allowlist.py
 ```
 
-Generated `static/app/` output is no longer tracked in Git. Its README is a
-scaffold, not a usable UI. Sync must follow a fresh frontend build; the ROS
-build wrapper refuses missing or different staged assets before installation
-and compares the installed bundle afterward. It also cleans obsolete installed
-assets using the existing isolated-install path.
-
-To check an existing isolated install explicitly:
-
-```bash
-python3 scripts/check_frontend_bundle.py --expected web/build \
-  --actual ros2/install/openamr_ui_package/share/openamr_ui_package/app
-```
-
-CI builds `web/` once, transports that exact workflow artifact to ROS, compares
-all staged and installed filenames/bytes, rejects stale/missing/extra assets,
-and checks every expected asset through the installed Flask test client.
-Reports are retained in `frontend-bundle-evidence`. Only the root package
-README scaffold is excluded; CSS, images and ROS JavaScript are checked too.
-Installed file/directory symlinks are supported; broken links and cycles fail.
-
-This verifies the CI/canonical build pipeline. It does not identify an already
-running old deployment, make direct `colcon build` a substitute for the steps
-above, or prove robot behavior. The proposed runtime build-info endpoint remains
-separate in #62. No ROS endpoint or command behavior is changed here.
+The existing Playwright command also exercises a synthetic combined model at
+the two configured viewport sizes. CI retains its JUnit and screenshots in
+`browser-test-evidence`. These fixtures do not validate an installed robot
+model, simulator integration, calibration or hardware.

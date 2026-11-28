@@ -1,20 +1,19 @@
 import React from "react";
 
 import { DashboardCard } from "../../../shared/ui/Dashboard";
-import { LIFT_STOPS, liftReadout } from "../upperBodyModel";
+import { liftReadout } from "../upperBodyModel";
 import { freshnessLabel } from "./UpperBodyPanel";
 
 /**
- * Lift height against the calibrated stops. A position readout only: the
+ * Lift height against the expanded model limits. A position readout only: the
  * view never moves the lift and being near a stop is not a calibration or
  * readiness statement.
  */
-const LiftPanel = ({ liftPositionM, shoulderM, freshness }) => {
-  const readout = liftReadout({ liftPositionM, shoulderM });
+const LiftPanel = ({ liftPositionM, shoulderM, freshness, limits }) => {
+  const readout = liftReadout({ liftPositionM, shoulderM, limits });
   const label = freshnessLabel(freshness);
-  const pct = readout.fraction === null ? null : Math.min(Math.max(readout.fraction, 0), 1) * 100;
-  const lo = LIFT_STOPS[0].shoulderMm;
-  const span = LIFT_STOPS[LIFT_STOPS.length - 1].shoulderMm - lo;
+  const outside = readout.fraction !== null && (readout.fraction < 0 || readout.fraction > 1);
+  const pct = readout.fraction === null || outside ? null : readout.fraction * 100;
 
   return (
     <DashboardCard className="flex flex-col gap-2 p-4" data-testid="lift-panel">
@@ -43,17 +42,11 @@ const LiftPanel = ({ liftPositionM, shoulderM, freshness }) => {
           </span>
         ) : null}
       </p>
+      <p data-testid="lift-limits" className="text-[12px] text-themeTextGray">
+        {limits ? `Model travel: ${limits.lower * 1000} to ${limits.upper * 1000} mm` : "Lift model limits unavailable"}
+      </p>
+      {outside ? <p role="alert">Reported lift position is outside model limits.</p> : null}
       <div className="relative mt-4 h-2 rounded bg-bgSurface" aria-hidden="true">
-        {LIFT_STOPS.map((stop) => (
-          <div
-            key={stop.id}
-            className="absolute -top-4 -translate-x-1/2 text-center text-[10px] text-themeTextGray"
-            style={{ left: `${((stop.shoulderMm - lo) / span) * 100}%` }}
-          >
-            {stop.id}
-            <div className="mx-auto h-4 w-px bg-themeTextGray" />
-          </div>
-        ))}
         {pct === null ? null : (
           <div className="absolute top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-themeBlue" style={{ left: `${pct}%` }} />
         )}

@@ -11,22 +11,35 @@ export default function useRobotDescriptionTopic({ ros }) {
   const [urdfText, setUrdfText] = useState(null);
 
   useEffect(() => {
+    setUrdfText(null);
     if (!ros || !window.ROSLIB) {
       setUrdfText(null);
       return undefined;
     }
-    const topic = new window.ROSLIB.Topic({
-      ros,
-      name: AppConfig.ROBOT_DESCRIPTION_TOPIC,
-      messageType: "std_msgs/String",
-    });
-    topic.subscribe((msg) => {
-      if (typeof msg?.data === "string") {
-        setUrdfText((prev) => (prev === msg.data ? prev : msg.data));
-      }
-    });
+    let active = true, generation = 0, topic = null;
+    const clear = () => {
+      generation += 1;
+      topic?.unsubscribe();
+      topic = null;
+      setUrdfText(null);
+    };
+    const subscribe = () => {
+      clear();
+      const token = generation;
+      topic = new window.ROSLIB.Topic({ ros, name: AppConfig.ROBOT_DESCRIPTION_TOPIC, messageType: "std_msgs/String" });
+      topic.subscribe((msg) => {
+        if (active && token === generation && typeof msg?.data === "string") setUrdfText(msg.data);
+      });
+    };
+    if (ros.isConnected !== false) subscribe();
+    ros.on?.("close", clear);
+    ros.on?.("connection", subscribe);
     return () => {
-      topic.unsubscribe();
+      active = false;
+      generation += 1;
+      topic?.unsubscribe();
+      ros.removeListener?.("close", clear);
+      ros.removeListener?.("connection", subscribe);
     };
   }, [ros]);
 

@@ -2,8 +2,7 @@ import React from "react";
 
 import { DashboardCard, EmptyState } from "../../../shared/ui/Dashboard";
 import Button from "../../../shared/ui/Button";
-
-const toDeg = (rad) => (rad * 180) / Math.PI;
+import { jointRange, jointPositionText } from "../jointPresentation";
 
 const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, selected, onSelect }) => {
   const readOnly = mode === "live";
@@ -25,7 +24,7 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
         <>
           <div className="mt-2 flex-none">
             <Button type={readOnly ? "disabled" : undefined} onBtnClick={onReset}>
-              Reset to home position
+              Reset local pose
             </Button>
           </div>
           {readOnly ? (
@@ -37,10 +36,12 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
           <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
             {movableJoints.map((joint) => {
               const name = joint.urdfName || joint.name;
-              const value = jointValues[name] ?? 0;
+              const value = jointValues[name];
               const isContinuous = joint.jointType === "continuous";
-              const min = isContinuous ? -Math.PI : joint.limit.lower;
-              const max = isContinuous ? Math.PI : joint.limit.upper;
+              const range = jointRange(joint);
+              const min = range?.lower, max = range?.upper;
+              const finiteValue = typeof value === "number" && Number.isFinite(value);
+              const outside = finiteValue && range && (value < min || value > max);
               const isSelected = selected?.kind === "joint" && selected.name === name;
 
               return (
@@ -54,25 +55,30 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="truncate font-medium text-textWhiteHover">{name}</span>
                     <span className="flex-none font-[RobotoMono] text-[11px] text-themeTextGray">
-                      {value.toFixed(3)} rad ({toDeg(value).toFixed(1)}°)
+                      {jointPositionText(joint.jointType, value)}
                     </span>
                   </div>
                   <input
+                    aria-label={`${name} local visualization`}
                     type="range"
                     min={min}
                     max={max}
                     step={0.001}
-                    value={value}
-                    disabled={readOnly}
+                    value={finiteValue ? value : min ?? 0}
+                    disabled={readOnly || !range}
                     onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => onSetJointValue(name, parseFloat(e.target.value))}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      if (!readOnly && range && Number.isFinite(next)) onSetJointValue(name, Math.min(max, Math.max(min, next)));
+                    }}
                     className="mt-1 w-full accent-themeBlue disabled:opacity-50"
                   />
                   <div className="flex justify-between text-[10px] text-themeTextGray/60">
-                    <span>{isContinuous ? "−180°" : `${min.toFixed(2)} rad`}</span>
-                    <span>{isContinuous ? "continuous (no limit)" : "limit"}</span>
-                    <span>{isContinuous ? "180°" : `${max.toFixed(2)} rad`}</span>
+                    <span>{range ? jointPositionText(joint.jointType, min) : "Limits unavailable"}</span>
+                    <span>{isContinuous ? "continuous (display window)" : "URDF limits"}</span>
+                    <span>{range ? jointPositionText(joint.jointType, max) : ""}</span>
                   </div>
+                  {outside ? <p className="text-xs text-statusYellow">Reported value outside model limits; raw value retained above.</p> : null}
                 </div>
               );
             })}

@@ -74,6 +74,7 @@ ROSBRIDGE_ALLOWLIST = {
         "/nav_data_resp",
         "/WayPoints_topic",
         "/joint_states",
+        "/robot_description",
         "/diagnostics",
         "/rosout",
     ],

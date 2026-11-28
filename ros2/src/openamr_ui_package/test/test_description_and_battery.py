@@ -1,5 +1,7 @@
 import os
 import unittest
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from ament_index_python.packages import (
@@ -46,6 +48,25 @@ class RobotDescriptionApiTest(unittest.TestCase):
                 ).status_code,
                 404,
             )
+
+    def test_installed_multi_package_resources_and_missing_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            roots = {}
+            for package in ("openamrobot_description", "openamrobot_upperbody_description", "openarm_description"):
+                root = Path(directory) / package
+                (root / "meshes").mkdir(parents=True)
+                (root / "meshes" / "fixture.stl").write_bytes(b"mesh fixture")
+                roots[package] = str(root)
+            with mock.patch.object(self.flask_app, "get_package_share_directory", side_effect=lambda name: roots[name]):
+                manifest = self.client.get("/api/robot-description/manifest").get_json()
+                self.assertEqual(set(manifest["packages"]), set(roots))
+                for package, url in manifest["packages"].items():
+                    response = self.client.get(url + "/meshes/fixture.stl")
+                    self.assertEqual(response.status_code, 200, package)
+                    self.assertEqual(response.data, b"mesh fixture")
+                    self.assertEqual(self.client.get(url + "/meshes/missing.stl").status_code, 404)
+                self.assertEqual(self.client.get("/api/robot-description/assets/packages/unknown/fixture.stl").status_code, 404)
+                self.assertEqual(self.client.get("/api/robot-description/assets/packages/openarm_description/../../secret").status_code, 404)
 
     @unittest.skipUnless(_description_installed(), "openamrobot_description not sourced")
     def test_serves_platform_sw_description(self):

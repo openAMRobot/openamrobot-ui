@@ -14,6 +14,7 @@ import JointSliderPanel from "../features/robotDescription/components/JointSlide
 import DisplayLayerControls from "../features/robotDescription/components/DisplayLayerControls";
 import ModelLoadStatus from "../features/robotDescription/components/ModelLoadStatus";
 import DescriptionModeBanner from "../features/robotDescription/components/DescriptionModeBanner";
+import { localHome } from "../features/robotDescription/jointPresentation";
 import useRobotDescriptionTopic from "../features/upperBody/hooks/useRobotDescriptionTopic";
 import useUpperBodyJointStates from "../features/upperBody/hooks/useUpperBodyJointStates";
 import CandidateModelBanner from "../features/upperBody/components/CandidateModelBanner";
@@ -26,6 +27,7 @@ import {
   findPlaceholderLinks,
   isCombinedDescription,
   linkHeightAbove,
+  readLiftBounds,
 } from "../features/upperBody/upperBodyModel";
 
 const DEFAULT_LAYERS = {
@@ -76,6 +78,7 @@ const RobotDescriptionPage = () => {
     [publishedUrdf],
   );
   const placeholderLinks = useMemo(() => findPlaceholderLinks(combinedUrdf), [combinedUrdf]);
+  const liftBounds = useMemo(() => readLiftBounds(combinedUrdf), [combinedUrdf]);
   const sceneManifest = useMemo(() => {
     if (!combinedUrdf) return manifest;
     return {
@@ -119,12 +122,14 @@ const RobotDescriptionPage = () => {
     [robot],
   );
 
+  const homeValues = useMemo(() => Object.fromEntries(Object.values(robot?.joints || {}).filter((j) => j.jointType !== "fixed").map((j) => [j.urdfName || j.name, localHome(j)])), [robot]);
+
   const {
     values: jointValues,
     setJointValue,
     resetJoints,
     liveConnected,
-  } = useJointStates({ mode, ros, jointNames: movableJointNames });
+  } = useJointStates({ mode, ros, jointNames: movableJointNames, homeValues });
 
   useEffect(() => {
     applyJointValuesToScene(jointValues);
@@ -180,6 +185,7 @@ const RobotDescriptionPage = () => {
             liftPositionM={upperBodyPositions[LIFT_JOINT]}
             shoulderM={shoulderM}
             freshness={upperBodyFreshness.lift}
+            limits={liftBounds}
           />
           <ComponentInspector robot={robot} selected={selected} meshesReady={status.stage === "ready"} />
           <div className="h-[360px] min-w-0 xl:h-auto xl:flex-1 xl:min-h-0">

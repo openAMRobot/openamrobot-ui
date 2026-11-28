@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import URDFLoader from "urdf-loader";
 
+import { validateModelResources, resourceStage } from "../modelResources";
 import { resolveRobotDescriptionUrl } from "../api/robotDescriptionApi";
 import { buildDisplayLayers, buildFootprintOutline, setLayerVisible } from "./layers";
 
@@ -304,6 +305,7 @@ export default function useRobotScene({ manifest, layers, selected, onSelect, po
       })
       .then((urdfText) => {
         if (cancelled) return;
+        validateModelResources(urdfText, manifest.packages);
         const loadedRobot = loader.parse(urdfText, "");
         robotRef.current = loadedRobot;
         robotGroupRef.current?.add(loadedRobot);
@@ -318,7 +320,7 @@ export default function useRobotScene({ manifest, layers, selected, onSelect, po
 
         manager.onLoad = () => {
           if (cancelled) return;
-          setStatus((prev) => ({ ...prev, stage: "ready" }));
+          setStatus((prev) => ({ ...prev, stage: resourceStage(prev.meshErrors) }));
           frameRobot(false);
         };
         // No meshes queued at all (shouldn't happen for this robot, but stay correct)

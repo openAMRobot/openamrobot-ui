@@ -5,6 +5,7 @@ import {
   isCombinedDescription,
   linkHeightAbove,
   liftReadout,
+  readLiftBounds,
 } from "./upperBodyModel";
 import { COMBINED_URDF, PLATFORM_ONLY_URDF } from "./__fixtures__/combinedUrdf";
 
@@ -69,7 +70,7 @@ describe("model parsing", () => {
 
 describe("liftReadout", () => {
   it("places the shoulder height against L1000, L1175 and L1350", () => {
-    const r = liftReadout({ liftPositionM: 0.17, shoulderM: 1.17 });
+    const r = liftReadout({ liftPositionM: 0.17, shoulderM: 1.17, limits: { lower: 0, upper: 0.35 } });
     expect(r.nearest.id).toBe("L1175");
     expect(r.nearest.deltaMm).toBeCloseTo(-5, 6);
     expect(r.fraction).toBeCloseTo(170 / 350, 6);
@@ -85,3 +86,12 @@ describe("liftReadout", () => {
     });
   });
 });
+
+const liftXml = (lower, upper) => `<robot name="fixture"><joint name="lift_joint" type="prismatic"><limit lower="${lower}" upper="${upper}"/></joint></robot>`;
+it("uses changed model travel without a fixed lift range", () => {
+ const limits=readLiftBounds(liftXml("0.02", "0.42"));
+ expect(limits).toEqual({lower:0.02,upper:0.42});
+ expect(liftReadout({liftPositionM:0.22,limits}).fraction).toBeCloseTo(0.5);
+ expect(liftReadout({liftPositionM:0.8,limits}).fraction).toBeGreaterThan(1);
+});
+it.each([["", "1"],["1","0"],["NaN","1"],["0","Infinity"]])("rejects unresolved lift limits %s %s", (a,b) => expect(readLiftBounds(liftXml(a,b))).toBeNull());

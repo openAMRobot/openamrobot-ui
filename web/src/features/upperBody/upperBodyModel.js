@@ -13,8 +13,7 @@ export const CANDIDATE_MODEL_SOURCE = {
   commit: "462907556cbb9c770eb814dda436cc3abca29741",
 };
 
-// Calibrated lift stops: shoulder height in mm (decisions register; the
-// lift height itself is joint state of lift_joint).
+// Reference shoulder-height labels, not joint travel bounds or calibration evidence.
 export const LIFT_STOPS = [
   { id: "L1000", shoulderMm: 1000 },
   { id: "L1175", shoulderMm: 1175 },
@@ -117,6 +116,17 @@ function readJoints(robot) {
   });
 }
 
+/** Joint travel comes only from this expanded model, never reference stop labels. */
+export function readLiftBounds(urdfText) {
+  const robot = parseUrdf(urdfText);
+  if (!robot) return null;
+  const joint = childElements(robot, "joint").find((j) => j.getAttribute("name") === LIFT_JOINT && j.getAttribute("type") === "prismatic");
+  const limit = joint && childElements(joint, "limit")[0];
+  if (!limit?.getAttribute("lower")?.trim() || !limit?.getAttribute("upper")?.trim()) return null;
+  const lower = Number(limit.getAttribute("lower")), upper = Number(limit.getAttribute("upper"));
+  return Number.isFinite(lower) && Number.isFinite(upper) && upper > lower ? { lower, upper } : null;
+}
+
 /** True when the URDF is the combined model: a lift_joint and OpenArm joints. */
 export function isCombinedDescription(urdfText) {
   const robot = parseUrdf(urdfText);
@@ -198,7 +208,10 @@ export function linkHeightAbove(urdfText, rootLink, link, positions) {
   const byChild = new Map(readJoints(robot).map((j) => [j.child, j]));
   const chain = [];
   let current = link;
+  const visited = new Set();
   while (current !== rootLink) {
+    if (visited.has(current)) return null;
+    visited.add(current);
     const joint = byChild.get(current);
     if (!joint) return null;
     chain.unshift(joint);
@@ -226,26 +239,26 @@ function identity3() {
 }
 
 /**
- * Lift readout against the calibrated stops. shoulderM is the computed
+ * Lift readout with reference shoulder-height labels. shoulderM is the computed
  * shoulder height in metres or null. This is a position readout only: being
  * near a stop says nothing about calibration, readiness or safety.
  */
-export function liftReadout({ liftPositionM, shoulderM }) {
+export function liftReadout({ liftPositionM, shoulderM, limits }) {
   const hasLift = typeof liftPositionM === "number" && Number.isFinite(liftPositionM);
+  const validLimits = Number.isFinite(limits?.lower) && Number.isFinite(limits?.upper) && limits.upper > limits.lower;
+  const fraction = hasLift && validLimits ? (liftPositionM - limits.lower) / (limits.upper - limits.lower) : null;
   if (typeof shoulderM !== "number" || !Number.isFinite(shoulderM)) {
-    return { liftPositionM: hasLift ? liftPositionM : null, shoulderMm: null, nearest: null, fraction: null };
+    return { liftPositionM: hasLift ? liftPositionM : null, shoulderMm: null, nearest: null, fraction };
   }
   const shoulderMm = shoulderM * 1000;
   const nearest = LIFT_STOPS.reduce((best, stop) => {
     const deltaMm = shoulderMm - stop.shoulderMm;
     return !best || Math.abs(deltaMm) < Math.abs(best.deltaMm) ? { id: stop.id, deltaMm } : best;
   }, null);
-  const lo = LIFT_STOPS[0].shoulderMm;
-  const hi = LIFT_STOPS[LIFT_STOPS.length - 1].shoulderMm;
   return {
     liftPositionM: hasLift ? liftPositionM : null,
     shoulderMm,
     nearest,
-    fraction: (shoulderMm - lo) / (hi - lo),
+    fraction,
   };
 }
