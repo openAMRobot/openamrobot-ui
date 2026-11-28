@@ -26,7 +26,9 @@ test("camera renders an image, reports unknown freshness and releases it", async
   await expect(camera.getByText(/Capture time and freshness are unknown/)).toBeVisible();
   expect(requests).toHaveLength(1);
   expect(new URL(requests[0]).searchParams.get("type")).toBe("mjpeg");
-  await testInfo.attach("camera-view", { body: await page.screenshot(), contentType: "image/png" });
+  const screenshot = testInfo.outputPath("camera-view.png");
+  await page.screenshot({ path: screenshot });
+  await testInfo.attach("camera-view", { path: screenshot, contentType: "image/png" });
   await camera.getByLabel("Camera quality").selectOption("low");
   await expect(camera.getByRole("img", { name: "Camera feed" })).toHaveCount(0);
   await camera.getByRole("button", { name: "Start camera", exact: true }).click();
