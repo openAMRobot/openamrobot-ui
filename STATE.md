@@ -261,3 +261,10 @@ web build, simulation or hardware run was performed locally for this fix.
 - Reuses the existing Camera panel in Map and Status. No new ROS callers, motion paths, topics, packages, backend, dependencies or rc.1 pins; #64 allowlist unchanged. Its new-caller rule remains required for future consumers.
 - Component regressions and synthetic production-browser checks are included. Exact commands, counts and negative-control results belong in the current-head PR body. Actual camera/MJPEG timing, ROS, robot and safety acceptance are not established. Agent PR remains Proposed/draft pending work-package owner adopt/adapt/reject.
 - Combined-model work remains with #55 after the rc.1 tag. Telemetry/readiness, I1/controller ownership and perception-overlay contract gates remain in place.
+
+
+### Camera metadata availability follow-up (#72)
+
+- Existing viewer exposes a collapsible source/metadata readout: configured stream label and image topic, with physical identity, capture timestamp, coordinate frame and calibration ID explicitly Not reported. A topic is never assigned to a head/wrist/base role by inference.
+- Runtime role bindings and metadata producers are not approved by the C9 recording proposal (interfaces main a029d2c, docs/c9-lerobot-dataset-contract.md remains Proposed). Upperbody #90 perception output is also Proposed; no consumer or overlay is connected here.
+- No inferred target, plan/preview/execute action, model inference dependency or new ROS caller is added. User/owners are asked for approved stream/profile and metadata sources. Existing camera-only display stays usable without a detector.

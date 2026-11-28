@@ -24,6 +24,7 @@ const Camera = () => {
 
   const host = resolveRosbridgeHost(config);
   const port = config.cameraPort;
+  const selectedSource = CAMERA_TOPIC_OPTIONS.find((option) => option.value === topic);
 
   const stopCamera = useCallback(() => {
     generation.current += 1;
@@ -174,6 +175,18 @@ const Camera = () => {
           {status === "idle" ? "Camera paused" : status === "loading" ? "Connecting to camera" : status === "error" ? "Camera unavailable" : "Image received"}
         </p>
         <p>Read-only image stream. Capture time and freshness are unknown; image display does not indicate robot readiness.</p>
+        <details className="mt-2">
+          <summary className="cursor-pointer">Camera source and metadata</summary>
+          <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words">
+            <dt>Configured stream</dt><dd>{selectedSource?.label || "Unknown stream"}</dd>
+            <dt>Image topic</dt><dd>{topic}</dd>
+            <dt>Physical camera identity</dt><dd>Not reported</dd>
+            <dt>Capture timestamp</dt><dd>Not reported</dd>
+            <dt>Coordinate frame</dt><dd>Not reported</dd>
+            <dt>Calibration ID</dt><dd>Not reported</dd>
+          </dl>
+          <p className="mt-1">A configured image topic does not identify a head, wrist or base camera. No perception target is available from this image alone.</p>
+        </details>
       </div>
     </div>
   );

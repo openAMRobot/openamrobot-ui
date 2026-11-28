@@ -96,6 +96,24 @@ it("opens fullscreen only for an active stream", () => {
   open.mockRestore();
 });
 
+it("shows the selected topic without inventing camera identity, frame or calibration", () => {
+  render(<Camera />);
+  const details = screen.getByText("Camera source and metadata").closest("details");
+  fireEvent.click(screen.getByText("Camera source and metadata"));
+  const source = screen.getByLabelText("Camera source");
+  const readout = () => details.querySelector("dl").textContent;
+  expect(readout()).toContain(source.value);
+  expect(readout()).toContain("Physical camera identityNot reported");
+  expect(readout()).toContain("Capture timestampNot reported");
+  expect(readout()).toContain("Coordinate frameNot reported");
+  expect(readout()).toContain("Calibration IDNot reported");
+  const other = [...source.options].find((option) => option.value !== source.value && !option.disabled);
+  fireEvent.change(source, { target: { value: other.value } });
+  expect(readout()).toContain(other.value);
+  expect(readout()).toContain(other.label);
+  expect(screen.getByText(/No perception target is available/)).toBeInTheDocument();
+});
+
 it("does not construct ROS callers during view, retry, Stop or unmount", () => {
   const Topic = jest.fn(), Service = jest.fn(), ActionClient = jest.fn();
   const previous = window.ROSLIB;

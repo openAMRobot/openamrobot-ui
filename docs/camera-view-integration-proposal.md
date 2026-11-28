@@ -116,3 +116,20 @@ connection, stream freshness, ROS integration and hardware acceptance remain
 unverified. See the PR for exact test commands and executed results.
 The user's supplied owner instructions and public repository sources bound this
 proposal; the separate UI work-package Drive document was not independently read.
+
+
+## Metadata availability implementation
+
+The camera viewer now offers a source/metadata disclosure showing the selected
+configured stream and image topic. Physical camera identity, capture timestamp,
+coordinate frame and calibration ID display Not reported. These are unknowns,
+not fabricated or approved metadata bindings. No generic stream is silently
+assigned to a head, wrist or base role. Camera display remains independent of
+a detector; images alone do not establish perception targets.
+
+Source check on 28 November 2026: interfaces main a029d2c still marks the C9
+dataset contract Proposed; upperbody #90 at 6d42390 is a Proposed perception
+interface needing a contract change request. Recording-role names do not
+authorize runtime topics. Actual role bindings and metadata display values
+remain blocked on the corresponding owner-approved producer/profile. No
+overlay or motion integration is implemented or claimed.

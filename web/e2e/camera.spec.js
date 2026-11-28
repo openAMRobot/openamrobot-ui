@@ -26,6 +26,10 @@ test("camera renders an image, reports unknown freshness and releases it", async
   await expect(camera.getByText(/Capture time and freshness are unknown/)).toBeVisible();
   expect(requests).toHaveLength(1);
   expect(new URL(requests[0]).searchParams.get("type")).toBe("mjpeg");
+  await camera.getByText("Camera source and metadata", { exact: true }).click();
+  await expect(camera.locator("details")).toContainText("Calibration ID");
+  await expect(camera.locator("details")).toContainText("Not reported");
+  await expect(camera.locator("details")).toContainText(new URL(requests[0]).searchParams.get("topic"));
   const screenshot = testInfo.outputPath("camera-view.png");
   await page.screenshot({ path: screenshot });
   await testInfo.attach("camera-view", { path: screenshot, contentType: "image/png" });
