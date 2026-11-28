@@ -339,3 +339,10 @@ simulator and connected-robot checks remain unverified. PR #55 stays Proposed
 and draft pending UI/model-owner adoption. No new command endpoints or runtime
 metadata contract are introduced. Camera implementation remains in #72;
 telemetry/readiness and manipulation contracts stay separate.
+
+Hosted run 46196012790 on b70d9e1 passed Web (200 tests/build), ROS and
+links; repository quality passed separately. Browser controls passed 42/44:
+the two failures were an ambiguous current-value selector when local home
+matched the lower limit. The follow-up scopes that assertion to the current
+value row without changing model code or removing the limit/value checks.
+Final browser results are required before claiming the suite green.

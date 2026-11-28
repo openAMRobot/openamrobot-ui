@@ -1,5 +1,4 @@
 // Synthetic URDF/resource browser controls, not accepted-model or robot evidence.
-const fs = require("fs");
 const path = require("path");
 const {test,expect}=require("@playwright/test");
 const visual=(pkg)=>`<visual><geometry><mesh filename="package://${pkg}/meshes/fixture.stl"/></geometry></visual>`;
@@ -28,8 +27,9 @@ test("existing viewer loads all package resources with URDF limits and local sli
  await expect(page.getByText("Ready",{exact:true})).toBeVisible();
  const lift=page.getByRole("slider",{name:"lift_joint local visualization"});
  await expect(lift).toHaveAttribute("min","0.02");await expect(lift).toHaveAttribute("max","0.42");
- await expect(page.getByText("0.020 m (20.0 mm)",{exact:true})).toBeVisible();
- await lift.fill("0.22");await expect(page.getByText("0.220 m (220.0 mm)",{exact:true})).toBeVisible();
+ const currentValue=lift.locator("..").locator("div").first();
+ await expect(currentValue.getByText("0.020 m (20.0 mm)",{exact:true})).toBeVisible();
+ await lift.fill("0.22");await expect(currentValue.getByText("0.220 m (220.0 mm)",{exact:true})).toBeVisible();
  for(const dir of ["platform","upperbody","openarm"])expect(resources.some(url=>url.includes(`/fixture/${dir}/`))).toBeTruthy();
  await page.screenshot({path:info.outputPath("combined-model.png")});
 });
