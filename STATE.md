@@ -346,3 +346,13 @@ the two failures were an ambiguous current-value selector when local home
 matched the lower limit. The follow-up scopes that assertion to the current
 value row without changing model code or removing the limit/value checks.
 Final browser results are required before claiming the suite green.
+
+Run 46196288957 on 85e3ba0 passed all four CI jobs, with 200 frontend tests
+and 44 browser tests. Downloaded browser artifact 15283203235 matched SHA-256
+385f497ed41db28240aba5381c42ce1cce67516b593655268839fc7e69c3f8a7;
+its JUnit has 44 cases and no failures/errors/skips. Screenshot inspection
+found fixed-height panel compression at 1280x800. The follow-up removes those
+page/child height constraints, retains the existing viewer and permits page
+scrolling; browser controls also require a usable canvas height. Regression
+controls reverting units, old joint-state handling and degraded-state handling
+fail five of six focused cases; restoring the source passes all six.

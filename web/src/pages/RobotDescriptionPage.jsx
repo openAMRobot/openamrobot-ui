@@ -138,7 +138,7 @@ const RobotDescriptionPage = () => {
   const handleLayerChange = (key, value) => setLayers((prev) => ({ ...prev, [key]: value }));
 
   return (
-    <div className="sectionHeight flex flex-col gap-5 py-4 sm:gap-6 sm:py-6 xl:h-[calc(100vh-145px)] xl:min-h-0">
+    <div className="sectionHeight flex flex-col gap-5 py-4 sm:gap-6 sm:py-6">
       <SectionHeader
         eyebrow={sceneManifest ? sceneManifest.displayName : "Digital twin"}
         title="Robot description"
@@ -160,9 +160,9 @@ const RobotDescriptionPage = () => {
         pathPointCount={path?.length || 0}
       />
 
-      <div className="grid min-w-0 flex-1 gap-4 xl:min-h-0 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.85fr)] xl:gap-5">
-        <section className="flex min-w-0 flex-col gap-4 xl:min-h-0">
-          <div className="h-[420px] min-w-0 sm:h-[520px] xl:h-auto xl:flex-1 xl:min-h-0">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.85fr)] xl:gap-5">
+        <section className="flex min-w-0 flex-col gap-4">
+          <div className="h-[420px] min-w-0 sm:h-[520px]">
             <RobotModelViewer
               containerRef={containerRef}
               status={status}
@@ -176,8 +176,8 @@ const RobotDescriptionPage = () => {
           <ModelLoadStatus manifest={sceneManifest} status={status} />
         </section>
 
-        <section className="flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-y-auto">
-          <div className="h-[280px] min-w-0 xl:h-auto xl:flex-1 xl:min-h-0">
+        <section className="flex min-w-0 flex-col gap-4 [&>*]:shrink-0">
+          <div className="h-[280px] min-w-0">
             <KinematicTree robot={robot} selected={selected} onSelect={handleSelect} />
           </div>
           <UpperBodyPanel positions={upperBodyPositions} freshness={upperBodyFreshness} />
@@ -188,7 +188,7 @@ const RobotDescriptionPage = () => {
             limits={liftBounds}
           />
           <ComponentInspector robot={robot} selected={selected} meshesReady={status.stage === "ready"} />
-          <div className="h-[360px] min-w-0 xl:h-auto xl:flex-1 xl:min-h-0">
+          <div className="h-[360px] min-w-0">
             <JointSliderPanel
               robot={robot}
               jointValues={jointValues}

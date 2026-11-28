@@ -31,7 +31,9 @@ test("existing viewer loads all package resources with URDF limits and local sli
  await expect(currentValue.getByText("0.020 m (20.0 mm)",{exact:true})).toBeVisible();
  await lift.fill("0.22");await expect(currentValue.getByText("0.220 m (220.0 mm)",{exact:true})).toBeVisible();
  for(const dir of ["platform","upperbody","openarm"])expect(resources.some(url=>url.includes(`/fixture/${dir}/`))).toBeTruthy();
- await page.screenshot({path:info.outputPath("combined-model.png")});
+ await expect(page.locator("canvas").first()).toBeVisible();
+ expect((await page.locator("canvas").first().boundingBox()).height).toBeGreaterThanOrEqual(400);
+ await page.screenshot({path:info.outputPath("combined-model.png"),fullPage:true});
 });
 test("missing meshes stay explicit and never become Ready",async({page})=>{
  await setup(page,true);await expect(page.getByText("Resources missing",{exact:true})).toBeVisible();
