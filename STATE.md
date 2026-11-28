@@ -245,3 +245,10 @@ failures and one error; the fixed helper passes all nine. No ROS, Docker,
 web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
+
+
+## Proposed camera-only integration preparation (28 November 2026)
+
+- Documentation-only proposal in docs/camera-view-integration-proposal.md, based on main 2cf9179. Reuses Camera.jsx and the UI #68/#55/#62 inventory; upperbody #148 already owns the model handoff.
+- No source behavior, dependency, topic, allowlist or rc.1 pin changes. Camera source identities and freshness semantics require owner agreement. Every new ROS caller must update #64's exact allowlist and tests; HTTP streaming is a separate boundary.
+- Agent draft stays Proposed until work-package owner adopt/adapt/reject. No camera, browser, ROS or hardware validation claimed. Model start remains after the rc.1 tag; telemetry, controls and overlays retain their contract gates.
