@@ -2,8 +2,19 @@
 # Camera-only operator view: integration proposal
 
 Status: Proposed; work-package owner adoption required. Prepared 28 November 2026.
-This is a camera-view preparation document, not an implemented camera feature
-or a change to the rc.1 candidate.
+This draft now includes a narrow executable camera-view update in the existing
+Camera.jsx, alongside the remaining integration proposal. It does not change
+the rc.1 candidate.
+
+Implemented: source/quality/robot changes clear the previous image and require
+a fresh Start; late callbacks are ignored; retry uses a new image element;
+paused/connecting/unavailable/image-received states are explicit. Capture
+freshness remains unknown. Existing topic choices and HTTP transport are reused.
+No ROS caller, motion command or new camera identity is added.
+
+Component and production-browser fixture checks accompany this change. Their
+executed results are recorded in the PR body; synthetic fixtures are not real
+camera, ROS or MJPEG frame-freshness acceptance.
 
 ## Placement and reuse
 
@@ -100,7 +111,8 @@ waits for agreed endpoints. Manipulation controls wait for accepted I1
 interfaces #36 and defined runtime controller ownership. Perception overlays
 wait for an accepted perception contract.
 
-This draft has no implementation, browser/ROS test, camera connection or hardware
-acceptance. Source review and local document-link checks are its evidence.
+Only the lifecycle/display slice above is implemented. Actual MJPEG camera
+connection, stream freshness, ROS integration and hardware acceptance remain
+unverified. See the PR for exact test commands and executed results.
 The user's supplied owner instructions and public repository sources bound this
 proposal; the separate UI work-package Drive document was not independently read.

@@ -252,3 +252,12 @@ web build, simulation or hardware run was performed locally for this fix.
 - Documentation-only proposal in docs/camera-view-integration-proposal.md, based on main 2cf9179. Reuses Camera.jsx and the UI #68/#55/#62 inventory; upperbody #148 already owns the model handoff.
 - No source behavior, dependency, topic, allowlist or rc.1 pin changes. Camera source identities and freshness semantics require owner agreement. Every new ROS caller must update #64's exact allowlist and tests; HTTP streaming is a separate boundary.
 - Agent draft stays Proposed until work-package owner adopt/adapt/reject. No camera, browser, ROS or hardware validation claimed. Model start remains after the rc.1 tag; telemetry, controls and overlays retain their contract gates.
+
+
+## Proposed executable camera lifecycle update (28 November 2026, #72)
+
+- Supersedes the initial documentation-only status of #72: existing Camera.jsx now resets its HTTP image on robot host/port, topic or quality changes; requires Start again; invalidates old callbacks and mounts a fresh image on retry.
+- Adds accessible source/quality labels and explicit stream display states. Capture timestamps/freshness remain unknown; this is not readiness or authentication.
+- Reuses the existing Camera panel in Map and Status. No new ROS callers, motion paths, topics, packages, backend, dependencies or rc.1 pins; #64 allowlist unchanged. Its new-caller rule remains required for future consumers.
+- Component regressions and synthetic production-browser checks are included. Exact commands, counts and negative-control results belong in the current-head PR body. Actual camera/MJPEG timing, ROS, robot and safety acceptance are not established. Agent PR remains Proposed/draft pending work-package owner adopt/adapt/reject.
+- Combined-model work remains with #55 after the rc.1 tag. Telemetry/readiness, I1/controller ownership and perception-overlay contract gates remain in place.

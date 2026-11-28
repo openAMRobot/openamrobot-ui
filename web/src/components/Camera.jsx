@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback, useState } from "react";
+import React, { useEffect, useCallback, useRef, useState } from "react";
 import {
   CAMERA_TOPIC_OPTIONS,
   DEFAULT_CAMERA_TOPIC,
@@ -7,51 +7,60 @@ import { resolveRosbridgeHost } from "../shared/constants/runtimeConfig";
 import { useRuntimeConfig } from "../app/App";
 import { EmptyState, LoadingSkeleton } from "../shared/ui/Dashboard";
 
+const STREAM_PROFILES = {
+  low: { quality: 25, width: 320, height: 240 },
+  balanced: { quality: 45, width: 480, height: 360 },
+  high: { quality: 70, width: 640, height: 480 },
+};
+
 const Camera = () => {
   const { config } = useRuntimeConfig();
-  const [videoSrc, setVideoSrc] = useState("");
+  const [stream, setStream] = useState(null);
+  const generation = useRef(0);
+  const videoSrc = stream?.url || "";
   const [topic, setTopic] = useState(DEFAULT_CAMERA_TOPIC);
   const [quality, setQuality] = useState("balanced");
   const [status, setStatus] = useState("idle");
 
-  const streamProfiles = {
-    low: { quality: 25, width: 320, height: 240 },
-    balanced: { quality: 45, width: 480, height: 360 },
-    high: { quality: 70, width: 640, height: 480 },
-  };
+  const host = resolveRosbridgeHost(config);
+  const port = config.cameraPort;
 
-  const tryToConnectToCamera = useCallback(async () => {
-    const ip = resolveRosbridgeHost(config);
-    const profile = streamProfiles[quality] || streamProfiles.balanced;
-    const videoSrcString = `http://${ip}:${config.cameraPort}/stream?topic=${topic}&type=mjpeg&quality=${profile.quality}&width=${profile.width}&height=${profile.height}`;
-    setStatus("loading");
-    setVideoSrc(videoSrcString);
-    // streamProfiles is intentionally omitted — it's a fresh object literal
-    // every render, but its values are static, so it doesn't need to be a dep.
-  }, [quality, topic, config]);
+  const stopCamera = useCallback(() => {
+    generation.current += 1;
+    setStream(null);
+    setStatus("idle");
+  }, []);
 
   useEffect(() => {
-    setVideoSrc("");
-    setStatus("idle");
-  }, [quality, topic]);
+    stopCamera();
+    return () => { generation.current += 1; };
+  }, [host, port, stopCamera]);
 
-  const stopCamera = () => {
-    setVideoSrc("");
-    setStatus("idle");
-  };
+  const tryToConnectToCamera = useCallback(() => {
+    const profile = STREAM_PROFILES[quality] || STREAM_PROFILES.balanced;
+    const query = new URLSearchParams({ topic, type: "mjpeg", ...profile });
+    const videoSrcString = `http://${host}:${port}/stream?${query}`;
+    const id = ++generation.current;
+    setStatus("loading");
+    setStream({ url: videoSrcString, id });
+  }, [quality, topic, host, port]);
+
+  useEffect(() => {
+    stopCamera();
+  }, [quality, topic, stopCamera]);
 
   const openFullscreen = () => {
     if (videoSrc) window.open(videoSrc, "_blank", "noopener,noreferrer");
   };
 
   return (
-    <div className="dashboard-card dashboard-card--recessed flex h-full w-full flex-col overflow-hidden font-[RobotoMono]">
+    <div role="region" aria-label="Camera viewer" className="dashboard-card dashboard-card--recessed flex h-full w-full flex-col overflow-hidden font-[RobotoMono]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borderSubtle bg-bgSurface/70 px-3 py-2">
         <div className="flex items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${
-              status === "online"
-                ? "bg-statusGreen"
+              status === "displayed"
+                ? "bg-themeBlue"
                 : status === "error"
                 ? "bg-statusRed"
                 : "bg-statusYellow"
@@ -63,6 +72,7 @@ const Camera = () => {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <select
+            aria-label="Camera source"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             className="rounded border border-borderSubtle bg-bgCard px-2 py-0.5 text-xs text-textWhiteHover"
@@ -74,6 +84,7 @@ const Camera = () => {
             ))}
           </select>
           <select
+            aria-label="Camera quality"
             value={quality}
             onChange={(e) => setQuality(e.target.value)}
             className="rounded border border-borderSubtle bg-bgCard px-2 py-0.5 text-xs text-textWhiteHover"
@@ -102,12 +113,15 @@ const Camera = () => {
       <div className="relative flex min-h-0 flex-1 items-center justify-center bg-bgSurface/30">
         {videoSrc ? (
           <img
-            key={videoSrc}
+            key={stream.id}
             src={videoSrc}
             className="h-full w-full object-cover"
             alt="Camera feed"
-            onLoad={() => setStatus("online")}
+            onLoad={() => {
+              if (generation.current === stream.id) setStatus("displayed");
+            }}
             onError={(e) => {
+              if (generation.current !== stream.id) return;
               setStatus("error");
               e.currentTarget.style.display = "none";
             }}
@@ -154,6 +168,12 @@ const Camera = () => {
             Camera unavailable
           </button>
         )}
+      </div>
+      <div className="border-t border-borderSubtle px-3 py-2 text-xs text-themeTextGray">
+        <p role="status" aria-live="polite">
+          {status === "idle" ? "Camera paused" : status === "loading" ? "Connecting to camera" : status === "error" ? "Camera unavailable" : "Image received"}
+        </p>
+        <p>Read-only image stream. Capture time and freshness are unknown; image display does not indicate robot readiness.</p>
       </div>
     </div>
   );
