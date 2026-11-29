@@ -321,3 +321,16 @@ ROS JUnit retention. Camera implementation is unchanged. The existing camera
 browser JUnit/screenshots retention is retained. Final-head hosted results
 are required; this stays Proposed/draft pending UI-owner adoption. Metadata
 producer bindings, authentication (#71), overlays and hardware remain separate.
+
+## #72 raw stream-topic review correction (29 November 2026)
+
+Integrated main b643dc3 (DCO configuration). New raw-src regressions cover
+all three existing topic choices. Hosted run 46253804995 on tests-only head
+12500a2 demonstrates the encoded-topic failure before this fix. The stream
+URL now keeps topic raw and uses URLSearchParams only for the other options.
+The browser fixture models a server that does not decode topic values and
+asserts the raw src, rather than silently accepting an encoded topic.
+Camera roles and physical identity, timestamp, frame and calibration remain
+Not reported; no new ROS caller or runtime mapping is introduced. #55 drops
+its camera component/test/option changes; #72 owns them. No live stream is
+approved, so this verification remains fixture/component evidence.

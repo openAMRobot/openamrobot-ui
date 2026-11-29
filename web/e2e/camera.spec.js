@@ -15,7 +15,11 @@ test("camera renders an image, reports unknown freshness and releases it", async
   const requests = [];
   await page.route("http://camera-fixture.invalid:8080/stream?**", async (route) => {
     requests.push(route.request().url());
-    await route.fulfill({ contentType: "image/png", body: PNG });
+    const rawQuery = route.request().url().split("?")[1];
+    const rawTopic = rawQuery.split("&").find((part) => part.startsWith("topic=")).slice(6);
+    await route.fulfill(rawTopic === "/rgb_image"
+      ? { contentType: "image/png", body: PNG }
+      : { status: 404, body: "Unknown raw topic" });
   });
   await page.goto("/info");
   await page.getByRole("button", { name: "Skip", exact: true }).click();
@@ -25,6 +29,8 @@ test("camera renders an image, reports unknown freshness and releases it", async
   await expect(camera.getByText("Image received", { exact: true })).toBeVisible();
   await expect(camera.getByText(/Capture time and freshness are unknown/)).toBeVisible();
   expect(requests).toHaveLength(1);
+  await expect(camera.getByRole("img", {name: "Camera feed"})).toHaveAttribute("src", /[?&]topic=\/rgb_image(?:&|$)/);
+  expect(requests[0]).not.toContain("%2F");
   expect(new URL(requests[0]).searchParams.get("type")).toBe("mjpeg");
   await camera.getByText("Camera source and metadata", { exact: true }).click();
   await expect(camera.locator("details")).toContainText("Calibration ID");

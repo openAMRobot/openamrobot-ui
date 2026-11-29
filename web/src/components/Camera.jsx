@@ -39,8 +39,10 @@ const Camera = () => {
 
   const tryToConnectToCamera = useCallback(() => {
     const profile = STREAM_PROFILES[quality] || STREAM_PROFILES.balanced;
-    const query = new URLSearchParams({ topic, type: "mjpeg", ...profile });
-    const videoSrcString = `http://${host}:${port}/stream?${query}`;
+    const query = new URLSearchParams({ type: "mjpeg", ...profile });
+    // The fixed topic choices contain only ROS name characters. Keep them raw:
+    // web_video_server's query parser does not URL-decode topic values.
+    const videoSrcString = `http://${host}:${port}/stream?topic=${topic}&${query}`;
     const id = ++generation.current;
     setStatus("loading");
     setStream({ url: videoSrcString, id });
