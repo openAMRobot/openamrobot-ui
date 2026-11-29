@@ -68,6 +68,26 @@ class RobotDescriptionApiTest(unittest.TestCase):
                 self.assertEqual(self.client.get("/api/robot-description/assets/packages/unknown/fixture.stl").status_code, 404)
                 self.assertEqual(self.client.get("/api/robot-description/assets/packages/openarm_description/../../secret").status_code, 404)
 
+    def test_serves_symlink_installed_meshes_from_trusted_package_shares(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory).resolve()
+            source = workspace / "src"
+            source.mkdir()
+            (source / "mesh.stl").write_bytes(b"source mesh")
+            roots = {}
+            for package in ("openamrobot_description", "openamrobot_upperbody_description", "openarm_description"):
+                root = workspace / "install" / "share" / package
+                (root / "meshes").mkdir(parents=True)
+                (root / "meshes" / "mesh.stl").symlink_to(source / "mesh.stl")
+                roots[package] = str(root)
+            with mock.patch.object(self.flask_app, "get_package_share_directory", side_effect=lambda name: roots[name]):
+                manifest = self.client.get("/api/robot-description/manifest").get_json()
+                for package, url in manifest["packages"].items():
+                    response = self.client.get(url + "/meshes/mesh.stl")
+                    self.assertEqual(response.status_code, 200, package)
+                    self.assertEqual(response.data, b"source mesh")
+                    self.assertEqual(self.client.get(url + "/meshes/../outside.stl").status_code, 404)
+
     @unittest.skipUnless(_description_installed(), "openamrobot_description not sourced")
     def test_serves_platform_sw_description(self):
         manifest = self.client.get("/api/robot-description/manifest").get_json()

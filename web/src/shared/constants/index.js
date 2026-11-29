@@ -102,11 +102,6 @@ export const CAMERA_TOPIC_OPTIONS = [
 ];
 export const DEFAULT_CAMERA_TOPIC = "/rgb_image";
 
-// Head camera of the OpenAMRobot 2.0 upper body. No contract or producer
-// defines its image topic yet, so it is null and the Camera panel shows it as
-// "not reported". Set it only when a contracted topic exists.
-export const HEAD_CAMERA_TOPIC = null;
-
 // Nav2 lifecycle-managed nodes polled/controlled from the Health page.
 // `base` is the ROS node namespace exposing get_state/change_state services.
 export const LIFECYCLE_NODES = [

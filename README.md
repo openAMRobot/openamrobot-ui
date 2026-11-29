@@ -575,3 +575,10 @@ The existing Playwright command also exercises a synthetic combined model at
 the two configured viewport sizes. CI retains its JUnit and screenshots in
 `browser-test-evidence`. These fixtures do not validate an installed robot
 model, simulator integration, calibration or hardware.
+
+Installed description shares are trusted server inputs. Both normal installs
+and colcon `--symlink-install` resources are supported; URL traversal is
+rejected before joining paths, while installed file/directory symlinks may
+point into the source checkout. This is not a sandbox for untrusted writable
+package shares. Camera changes belong exclusively to #72; no head-camera
+option or runtime role binding is introduced by #55.

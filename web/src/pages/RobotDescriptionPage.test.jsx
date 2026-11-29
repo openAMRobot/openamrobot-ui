@@ -275,3 +275,11 @@ it.each(["description", "live"])(
     expect(constructed).toEqual({ Service: 0, ActionClient: 0, Action: 0, Param: 0 });
   },
 );
+
+it("keeps unapproved model identity, revision and calibration unavailable", async()=>{
+ await renderPage();
+ const readout=screen.getByTestId("model-provenance-availability");
+ expect(within(readout).getByText("Configuration ID").nextSibling).toHaveTextContent("Not reported");
+ expect(within(readout).getByText("Running source revision").nextSibling).toHaveTextContent("Not reported");
+ expect(within(readout).getByText("Calibration references").nextSibling).toHaveTextContent("Not reported");
+});

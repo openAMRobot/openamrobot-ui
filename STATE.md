@@ -365,3 +365,12 @@ This first regression commit retains the reviewed resolver so hosted Linux
 CI can demonstrate the failure before applying the correction. Windows host
 cannot create file symlinks (WinError 1314); no skip is added to the test.
 Camera overlap removal and the resolver fix follow in the same draft.
+
+The resolver correction keeps URL traversal/absolute/backslash/NUL checks,
+checks the joined path lexically and follows trusted installed resource links
+when serving. Added Flask coverage for three symlink-installed package shares.
+Removed Camera.jsx/Camera.test.jsx changes and HEAD_CAMERA_TOPIC from #55;
+#72 owns the camera. Configuration ID, running revision and calibration
+references remain explicitly Not reported; no producer is invented.
+Actual rc.1 installed-model closure and a complete colcon symlink-install
+workspace remain separate validation, not established by filesystem fixtures.

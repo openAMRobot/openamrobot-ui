@@ -17,7 +17,10 @@ def asset_path(roots, filename):
     if package not in DESCRIPTION_PACKAGES or package not in roots:
         return None
     root = Path(roots[package]).resolve()
-    target = root.joinpath(*parts).resolve()
+    # Installed package shares are trusted inputs. Colcon --symlink-install
+    # links their resources back into src/, so containment is lexical: reject
+    # unsafe URL components above, but do not resolve the installed symlink.
+    target = root.joinpath(*parts)
     if not target.is_relative_to(root) or not target.is_file():
         return None
     return target

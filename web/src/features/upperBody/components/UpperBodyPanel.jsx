@@ -70,6 +70,11 @@ const UpperBodyPanel = ({ positions, freshness, reportedConfiguration = null }) 
   <DashboardCard className="flex flex-col gap-3 p-4" data-testid="upper-body-panel">
     <Title>Upper body (read-only)</Title>
     <ConfigurationIdentity reportedConfiguration={reportedConfiguration} />
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-[12px]" data-testid="model-provenance-availability">
+      <dt>Configuration ID</dt><dd>Not reported</dd>
+      <dt>Running source revision</dt><dd>Not reported</dd>
+      <dt>Calibration references</dt><dd>Not reported</dd>
+    </dl>
     <p className="text-[12px] leading-snug text-themeTextGray">
       Reported positions from <code>/joint_states</code> only. They are not readiness, controller health or
       safe-to-move status.
