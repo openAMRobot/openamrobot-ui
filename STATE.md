@@ -356,3 +356,12 @@ page/child height constraints, retains the existing viewer and permits page
 scrolling; browser controls also require a usable canvas height. Regression
 controls reverting units, old joint-state handling and degraded-state handling
 fail five of six focused cases; restoring the source passes all six.
+
+## #55 symlink-install review correction (29 November 2026)
+
+Added a real filesystem regression for installed mesh-file and directory
+symlinks into source checkouts, plus broken-link and traversal controls.
+This first regression commit retains the reviewed resolver so hosted Linux
+CI can demonstrate the failure before applying the correction. Windows host
+cannot create file symlinks (WinError 1314); no skip is added to the test.
+Camera overlap removal and the resolver fix follow in the same draft.
