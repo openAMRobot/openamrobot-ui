@@ -290,3 +290,33 @@ a five-second retry wait and a 30-second timeout. Persistent 502/503/504 and
 retried: local lychee 0.24.2 rejected the first returned 503 immediately.
 The earlier 8650c4c policy accepted gateway errors as success and is replaced.
 The rosbridge implementation is unchanged; #63 owner adoption remains pending.
+
+## Proposed #59 frontend bundle-drift guard (29 November 2026)
+
+Based on main b643dc367a03e10732f5f3d53f8733647cf5d6ec. Web CI builds once
+and uploads the exact payload for ROS CI; staging and the isolated installed
+app are compared by filename and SHA-256, including public ROS libraries,
+CSS and other assets. Missing/changed/extra files, invalid manifests and
+broken links/cycles fail; the package root README scaffold alone is excluded.
+Existing sync/build scripts now invoke the guard. Existing installed-app
+cleanup is exercised with an obsolete-asset seed before the real colcon build.
+The installed Flask test client must serve every expected file byte-for-byte.
+Fault controls reject changed/missing/extra assets and restore the test install.
+
+Untracked 24 legacy generated static/app copies while preserving their README
+and all original web sources/licence notices. No generated replacement is
+committed. No dependency manifest, backend API, ROS caller, command/safety
+path or release pin changes. Full receipts belong in workflow artifacts.
+
+Overlap checked with #62, which owns the proposed runtime build-info API;
+that API and twin work are not duplicated here. #51 frontend media and
+#55/#72 CI/STATE work need ordinary rebase/integration, not a second build
+pipeline. UI/backend owner adoption and review are required before merge.
+This does not verify an already running stale deployment or real robot.
+
+Local verification: 15 portable standard-library tests pass. Two real symlink
+cases are reserved for Linux CI because this Windows host lacks file-symlink
+privilege; no skip was added. Disabling mismatch rejection produces five
+failures and one error in the same 15 cases; restoring the guard passes all.
+Bash syntax checks, Python compilation, workflow YAML and diff checks pass.
+Actual frontend/colcon/served-asset validation requires the hosted CI run.
