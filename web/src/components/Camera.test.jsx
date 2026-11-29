@@ -2,6 +2,7 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import Camera from "./Camera";
+import { CAMERA_TOPIC_OPTIONS } from "../shared/constants";
 
 let mockConfig;
 jest.mock("../app/App", () => ({
@@ -129,4 +130,12 @@ it("does not construct ROS callers during view, retry, Stop or unmount", () => {
   } finally {
     window.ROSLIB = previous;
   }
+});
+
+it.each(CAMERA_TOPIC_OPTIONS.map(({value})=>value))("keeps %s raw in the image src for web_video_server",(topic)=>{
+ render(<Camera />);
+ fireEvent.change(screen.getByLabelText("Camera source"),{target:{value:topic}});
+ start();
+ expect(image().getAttribute("src")).toBe(`http://robot-a.invalid:8080/stream?topic=${topic}&type=mjpeg&quality=45&width=480&height=360`);
+ expect(image().getAttribute("src")).not.toContain("%2F");
 });
