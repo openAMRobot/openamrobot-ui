@@ -41,7 +41,7 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
               const range = jointRange(joint);
               const min = range?.lower, max = range?.upper;
               const finiteValue = typeof value === "number" && Number.isFinite(value);
-              const outside = finiteValue && range && (value < min || value > max);
+              const outside = !isContinuous && finiteValue && range && (value < min || value > max);
               const isSelected = selected?.kind === "joint" && selected.name === name;
 
               return (

@@ -389,3 +389,10 @@ window and a bounded-joint warning control. This first commit retains the old
 warning logic so the hosted Web tests can demonstrate the failure. A focused
 follow-up removes only that false continuous-joint warning. Other non-blocking
 review suggestions and camera scope remain separate; #55 stays Proposed/draft.
+
+Negative control 4f2876f ran all 203 frontend cases in hosted run 46455421883:
+the two continuous-wheel cases failed and 201 passed, including the bounded
+warning control and rc.1 source label. The local focused suite also failed
+exactly those two cases. The follow-up excludes continuous joints from the
+physical-limit warning; the +/-pi display window and raw position readout stay
+unchanged. Revolute/prismatic out-of-limit warnings remain covered.
