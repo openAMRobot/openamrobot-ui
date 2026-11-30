@@ -313,7 +313,6 @@ retried: local lychee 0.24.2 rejected the first returned 503 immediately.
 The earlier 8650c4c policy accepted gateway errors as success and is replaced.
 The rosbridge implementation is unchanged; #63 owner adoption remains pending.
 
-<<<<<<< HEAD
 ## Proposed #59 frontend bundle-drift guard (29 November 2026)
 
 Based on main b643dc367a03e10732f5f3d53f8733647cf5d6ec. Web CI builds once
@@ -361,7 +360,6 @@ cases: baseline 5cde60d fails both missing/directory cases and passes the valid
 file control; corrected code passes all three. ROS/node/HTTP boundaries are
 stubbed locally, so this is not a full ROS-module execution claim. The existing
 15 portable bundle tests also pass; the two symlink cases remain for Linux CI.
-=======
 ### Camera draft integration after #64 merge (28 November 2026)
 
 Merged main def54951c4c9b0389f7edb84586162103b577d70 into #72, preserving
@@ -383,4 +381,13 @@ Camera roles and physical identity, timestamp, frame and calibration remain
 Not reported; no new ROS caller or runtime mapping is introduced. #55 drops
 its camera component/test/option changes; #72 owns them. No live stream is
 approved, so this verification remains fixture/component evidence.
->>>>>>> edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59
+
+## #74 integration after camera #72 (30 November 2026)
+
+Integrated main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 after camera #72
+merged, preserving both STATE histories and camera browser/JUnit retention
+alongside the single-artifact bundle pipeline. No guard or startup behavior
+is changed by this integration. An intermediate merge committed STATE conflict
+markers after a shell continued past a failed validation; this follow-up
+removes all three markers and preserves both complete sections. Fresh final-
+head checks are required; intermediate merge results are not acceptance.
