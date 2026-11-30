@@ -320,3 +320,21 @@ privilege; no skip was added. Disabling mismatch rejection produces five
 failures and one error in the same 15 cases; restoring the guard passes all.
 Bash syntax checks, Python compilation, workflow YAML and diff checks pass.
 Actual frontend/colcon/served-asset validation requires the hosted CI run.
+
+## #74 missing frontend startup correction (30 November 2026)
+
+The Flask executable now rejects a missing installed app/index.html before
+initializing ROS, constructing its node or starting HTTP. The RuntimeError
+names the installed directory, both frontend build/sync scripts and the need
+to rebuild the ROS workspace. A directory named index.html is also rejected.
+Regression tests exercise these two failures and successful startup when the
+file is present, with ROS/node/HTTP boundaries mocked so no robot commands
+or listener are started. Existing bundle comparisons remain unchanged.
+This is the focused correction requested in review 6110282500; owner review
+and adoption are still required and #74 remains draft. No docs install change.
+
+Local isolated main() control-flow check runs the committed three regression
+cases: baseline 5cde60d fails both missing/directory cases and passes the valid
+file control; corrected code passes all three. ROS/node/HTTP boundaries are
+stubbed locally, so this is not a full ROS-module execution claim. The existing
+15 portable bundle tests also pass; the two symlink cases remain for Linux CI.
