@@ -11,3 +11,16 @@ it("uses prismatic model bounds and disables all live edits",()=>{
  rerender(<JointSliderPanel robot={robot} jointValues={{}} onSetJointValue={change} mode="live"/>);
  expect(slider).toBeDisabled();expect(screen.getAllByText("Unknown")).toHaveLength(2);
 });
+
+it.each([4 * Math.PI, -4 * Math.PI])("does not warn about continuous wheel position %s outside the display window", (value) => {
+ const continuous = {joints:{wheel:{name:"left_wheel_joint",jointType:"continuous"}}};
+ render(<JointSliderPanel robot={continuous} jointValues={{left_wheel_joint:value}} mode="live"/>);
+ expect(screen.getByText("continuous (display window)")).toBeInTheDocument();
+ expect(screen.queryByText(/Reported value outside model limits/)).not.toBeInTheDocument();
+ expect(screen.getByRole("slider",{name:"left_wheel_joint local visualization"})).toBeDisabled();
+});
+
+it("still warns when a bounded joint reports a position outside its URDF limits", () => {
+ render(<JointSliderPanel robot={robot} jointValues={{lift:0.5,arm:2}} mode="live"/>);
+ expect(screen.getAllByText(/Reported value outside model limits/)).toHaveLength(2);
+});

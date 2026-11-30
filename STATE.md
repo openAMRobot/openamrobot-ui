@@ -374,3 +374,18 @@ Removed Camera.jsx/Camera.test.jsx changes and HEAD_CAMERA_TOPIC from #55;
 references remain explicitly Not reported; no producer is invented.
 Actual rc.1 installed-model closure and a complete colcon symlink-install
 workspace remain separate validation, not established by filesystem fixtures.
+
+## #55 front-end review corrections (30 November 2026)
+
+Review 6110307486 accepted the actual installed rc.1 resource checks recorded
+in comment 7269200150: normal and symlink builds, 30 meshes served in each,
+plus loader checks. This does not establish live ROS delivery or physical
+acceptance. The checked-against source now names tag v2.0.0-rc.1, upperbody
+6687f65b8bd03f83ef6c38a7ddaf47eb3bfd18ac, and the hp30 default. Runtime
+revision/configuration/calibration remain Not reported; hp25 is still flagged.
+
+Added regressions for continuous wheels reporting beyond the +/-pi display
+window and a bounded-joint warning control. This first commit retains the old
+warning logic so the hosted Web tests can demonstrate the failure. A focused
+follow-up removes only that false continuous-joint warning. Other non-blocking
+review suggestions and camera scope remain separate; #55 stays Proposed/draft.

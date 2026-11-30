@@ -3,14 +3,14 @@
 // hand plain data in. Kept free of React and three.js so Jest can test it
 // directly.
 
-// The combined OpenAMRobot 2.0 model is a candidate, not accepted (P-03
-// item 25). This is the source this view was checked against. The robot does
+// Published rc.1 reference used for this view's installed-model checks.
+// This does not establish physical model acceptance (P-03 item 25). The robot does
 // not report which commit it runs, so the UI shows this as "checked against",
 // never as the robot's own version.
 export const CANDIDATE_MODEL_SOURCE = {
   repository: "openAMRobot/openamr-upperbody-sw",
-  pullRequest: 14,
-  commit: "462907556cbb9c770eb814dda436cc3abca29741",
+  tag: "v2.0.0-rc.1",
+  commit: "6687f65b8bd03f83ef6c38a7ddaf47eb3bfd18ac",
 };
 
 // Reference shoulder-height labels, not joint travel bounds or calibration evidence.
@@ -20,8 +20,8 @@ export const LIFT_STOPS = [
   { id: "L1350", shoulderMm: 1350 },
 ];
 
-// Head-camera pitch fixed by P-03 rev20.1. The PR #14 xacro still defaults to
-// hp25; a robot reporting hp25 is flagged, not corrected.
+// Head-camera pitch fixed by P-03 rev20.1. The rc.1 combined xacro defaults to
+// hp30; a robot reporting the older hp25 is still flagged, not corrected.
 export const DECIDED_HEAD_PITCH = "hp30";
 export const STALE_HEAD_PITCH = "hp25";
 

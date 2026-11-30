@@ -99,7 +99,9 @@ it("loads the combined model the robot publishes and labels it a candidate", asy
 
   expect(screen.getByText("Candidate model, provisional geometry")).toBeInTheDocument();
   expect(screen.getByText("openAMRobot/openamr-upperbody-sw")).toBeInTheDocument();
-  expect(screen.getByText("462907556cbb9c770eb814dda436cc3abca29741")).toBeInTheDocument();
+  expect(screen.getByText("v2.0.0-rc.1")).toBeInTheDocument();
+  expect(screen.getByText("6687f65b8bd03f83ef6c38a7ddaf47eb3bfd18ac")).toBeInTheDocument();
+  expect(screen.queryByText("462907556cbb9c770eb814dda436cc3abca29741")).not.toBeInTheDocument();
   expect(screen.getByText(/Placeholder positions, pending M-09/)).toBeInTheDocument();
   const lastManifest = useRobotScene.mock.calls[useRobotScene.mock.calls.length - 1][0].manifest;
   expect(lastManifest.urdfText).toBe(COMBINED_URDF);
