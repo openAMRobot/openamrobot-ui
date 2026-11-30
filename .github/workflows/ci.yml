@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test fixture state controls
+        run: node --test preparation/state-controls.test.cjs
+
       - name: Test
         # No --passWithNoTests: an empty or missing suite must fail CI,
         # so a green run always means tests actually ran.
@@ -71,6 +74,14 @@ jobs:
       # Playwright exits non-zero when it finds no tests.
       - name: Route smoke test
         run: npm run test:e2e
+        env:
+          CI: true
+
+      - name: Build isolated upperbody fixture preview
+        run: node preparation/build-preview.cjs
+
+      - name: Test isolated upperbody fixture preview
+        run: node node_modules/@playwright/test/cli.js test --config preparation/playwright.config.cjs
         env:
           CI: true
 

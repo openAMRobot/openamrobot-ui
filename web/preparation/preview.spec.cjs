@@ -1,0 +1,43 @@
+const { test, expect } = require("@playwright/test");
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__forbiddenCallerCount = 0;
+    const forbidden = () => { window.__forbiddenCallerCount++; throw new Error("Fixture must not construct a ROS caller"); };
+    window.ROSLIB = { Topic: forbidden, Service: forbidden, ActionClient: forbidden };
+  });
+  const external = [];
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).hostname === "127.0.0.1") return route.continue();
+    external.push(route.request().url()); return route.abort();
+  });
+  page.on("websocket", (socket) => external.push(socket.url()));
+  const pageErrors = [];
+  page.on("pageerror", (err) => pageErrors.push(String(err)));
+  page.__fixtureExternalRequests = external;
+  page.__fixtureErrors = pageErrors;
+  await page.goto("/");
+});
+test.afterEach(async ({ page }) => {
+  expect(page.__fixtureExternalRequests).toEqual([]);
+  expect(page.__fixtureErrors).toEqual([]);
+  expect(await page.evaluate(() => window.__forbiddenCallerCount)).toBe(0);
+});
+test("telemetry fixture rejects stale data and contains no execution buttons", async ({ page }, info) => {
+  await expect(page.getByRole("note")).toContainText("FIXTURE PREVIEW");
+  await expect(page.getByRole("table")).toContainText("UNKNOWN");
+  await expect(page.getByRole("button", { name: /Plan|Execute/ })).toHaveCount(0);
+  await page.getByLabel("Fixture scenario").selectOption("ready");
+  await expect(page.getByRole("table")).toContainText("0.1 rad");
+  await page.getByLabel("Fixture scenario").selectOption("stale");
+  await expect(page.getByRole("table")).toContainText("STALE");
+  await expect(page.getByRole("table")).not.toContainText("0.1 rad");
+  await page.screenshot({ path: info.outputPath("stale-telemetry.png"), fullPage: true });
+});
+test("profile selection remains synthetic and disconnect clears values", async ({ page }) => {
+  await page.getByLabel("Fixture scenario").selectOption("ready");
+  await page.getByLabel("Fixture profile").selectOption("physical");
+  await expect(page.getByText(/Profile label:/)).toContainText("physical fixture");
+  await page.getByLabel("Fixture scenario").selectOption("disconnected");
+  await expect(page.getByRole("table")).toContainText("DISCONNECTED");
+  await expect(page.getByRole("table")).not.toContainText("0.1 rad");
+});
