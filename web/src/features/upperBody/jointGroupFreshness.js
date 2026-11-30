@@ -28,12 +28,16 @@ export const isFinitePosition = (value) => typeof value === "number" && Number.i
 
 /**
  * Split one JointState into valid positions and invalid joint names. A
- * position array whose length does not match the name array cannot be
- * matched to names, so every named joint in that message is invalid.
+ * JointState permits empty arrays: an empty position array reports no
+ * positions and neither invalidates nor refreshes previous samples. A
+ * nonempty position array whose length differs from name is invalid.
  */
 export function readJointState(msg) {
   const names = Array.isArray(msg?.name) ? msg.name : [];
   const positions = Array.isArray(msg?.position) ? msg.position : [];
+  if (Array.isArray(msg?.position) && positions.length === 0) {
+    return { valid: {}, invalid: [] };
+  }
   const matched = positions.length === names.length;
   const valid = {};
   const invalid = [];

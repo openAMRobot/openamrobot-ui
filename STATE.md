@@ -396,3 +396,18 @@ warning control and rc.1 source label. The local focused suite also failed
 exactly those two cases. The follow-up excludes continuous joints from the
 physical-limit warning; the +/-pi display window and raw position readout stay
 unchanged. Revolute/prismatic out-of-limit warnings remain covered.
+
+## #55 effort-only JointState correction (30 November 2026)
+
+Completed the non-blocking review suggestion: an explicit empty position
+array reports no position update, preserving existing position samples and
+their original age. Effort/velocity-only messages cannot refresh stale data.
+Non-array positions, nonempty length mismatches and non-finite values retain
+the invalid-data behavior. The ROS Jazzy JointState definition permits empty
+arrays; no topic, interface, clock or readiness contract is introduced.
+
+Four new regression cases fail against b49d9e7 with 15 existing focused cases
+passing: effort-only, velocity-only, tracker history/expiry and displayed
+position retention/expiry. The fixed helper is exercised through the real
+read-only hook with fake time. Runtime metadata producers remain unapproved
+and Not reported; owner review/adoption is still required before merge.

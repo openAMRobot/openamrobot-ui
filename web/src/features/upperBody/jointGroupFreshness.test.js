@@ -22,11 +22,24 @@ describe("readJointState", () => {
 
   it("treats every joint as invalid when positions do not match names", () => {
     expect(readJointState({ name: ["a", "b"], position: [1] })).toEqual({ valid: {}, invalid: ["a", "b"] });
-    expect(readJointState({ name: ["a"], position: [] })).toEqual({ valid: {}, invalid: ["a"] });
+    expect(readJointState({ name: ["a"], position: null })).toEqual({ valid: {}, invalid: ["a"] });
+  });
+
+  it.each(["effort", "velocity"])("ignores an empty position array in a %s-only message", (field) => {
+    expect(readJointState({ name: ["a"], position: [], [field]: [0.5] })).toEqual({ valid: {}, invalid: [] });
   });
 });
 
 describe("per-joint freshness", () => {
+  it("preserves position history without refreshing it on effort-only messages", () => {
+    const t = createFreshnessTracker(GROUPS);
+    [0, 100, 200].forEach((ms) => send(t, ["lift_joint"], [0.2], ms));
+    t.record(readJointState({ name: ["lift_joint"], position: [], effort: [1] }), 250);
+    expect(t.jointStatus("lift_joint", 250)).toMatchObject({ state: "updating", ageMs: 50 });
+    [350, 450, 550].forEach((ms) => t.record(readJointState({ name: ["lift_joint"], position: [], effort: [1] }), ms));
+    expect(t.status("lift", 550)).toMatchObject({ state: "stale", invalid: [], stale: ["lift_joint"] });
+  });
+
   it("is not reported before any message", () => {
     expect(createFreshnessTracker(GROUPS).status("lift", 0).state).toBe("not_reported");
   });

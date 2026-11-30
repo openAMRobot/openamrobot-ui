@@ -4,6 +4,15 @@ let topics;
 beforeEach(()=>{jest.useFakeTimers();topics=[];window.ROSLIB={Topic:jest.fn().mockImplementation(()=>{const t={subscribe:jest.fn(cb=>{t.receive=cb;}),unsubscribe:jest.fn()};topics.push(t);return t;})};});
 afterEach(()=>{jest.useRealTimers();delete window.ROSLIB;});
 const initial={mode:"live",ros:{},jointNames:["lift_joint","arm"],homeValues:{lift_joint:0.02,arm:0}};
+it("retains a recent position on effort-only input but still expires it",()=>{
+ const {result}=renderHook(useJointStates,{initialProps:initial});
+ act(()=>topics[0].receive({name:["lift_joint"],position:[0.2]}));
+ act(()=>jest.advanceTimersByTime(100));
+ act(()=>topics[0].receive({name:["lift_joint"],position:[],effort:[1]}));
+ expect(result.current.values).toEqual({lift_joint:0.2});
+ act(()=>jest.advanceTimersByTime(500));
+ expect(result.current.values).toEqual({});
+});
 it("leaves missing, expired and invalid measurements unknown",()=>{
  const {result}=renderHook(useJointStates,{initialProps:initial}); expect(result.current.values).toEqual({});
  act(()=>topics[0].receive({name:["lift_joint"],position:[0.2]}));expect(result.current.values).toEqual({lift_joint:0.2});
