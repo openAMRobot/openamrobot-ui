@@ -271,6 +271,28 @@ web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
 
+
+## Proposed camera-only integration preparation (28 November 2026)
+
+- Documentation-only proposal in docs/camera-view-integration-proposal.md, based on main 2cf9179. Reuses Camera.jsx and the UI #68/#55/#62 inventory; upperbody #148 already owns the model handoff.
+- No source behavior, dependency, topic, allowlist or rc.1 pin changes. Camera source identities and freshness semantics require owner agreement. Every new ROS caller must update #64's exact allowlist and tests; HTTP streaming is a separate boundary.
+- Agent draft stays Proposed until work-package owner adopt/adapt/reject. No camera, browser, ROS or hardware validation claimed. Model start remains after the rc.1 tag; telemetry, controls and overlays retain their contract gates.
+
+
+## Proposed executable camera lifecycle update (28 November 2026, #72)
+
+- Supersedes the initial documentation-only status of #72: existing Camera.jsx now resets its HTTP image on robot host/port, topic or quality changes; requires Start again; invalidates old callbacks and mounts a fresh image on retry.
+- Adds accessible source/quality labels and explicit stream display states. Capture timestamps/freshness remain unknown; this is not readiness or authentication.
+- Reuses the existing Camera panel in Map and Status. No new ROS callers, motion paths, topics, packages, backend, dependencies or rc.1 pins; #64 allowlist unchanged. Its new-caller rule remains required for future consumers.
+- Component regressions and synthetic production-browser checks are included. Exact commands, counts and negative-control results belong in the current-head PR body. Actual camera/MJPEG timing, ROS, robot and safety acceptance are not established. Agent PR remains Proposed/draft pending work-package owner adopt/adapt/reject.
+- Combined-model work remains with #55 after the rc.1 tag. Telemetry/readiness, I1/controller ownership and perception-overlay contract gates remain in place.
+
+
+### Camera metadata availability follow-up (#72)
+
+- Existing viewer exposes a collapsible source/metadata readout: configured stream label and image topic, with physical identity, capture timestamp, coordinate frame and calibration ID explicitly Not reported. A topic is never assigned to a head/wrist/base role by inference.
+- Runtime role bindings and metadata producers are not approved by the C9 recording proposal (interfaces main a029d2c, docs/c9-lerobot-dataset-contract.md remains Proposed). Upperbody #90 perception output is also Proposed; no consumer or overlay is connected here.
+- No inferred target, plan/preview/execute action, model inference dependency or new ROS caller is added. User/owners are asked for approved stream/profile and metadata sources. Existing camera-only display stays usable without a detector.
 ## #64 owner-feedback update (26 November 2026)
 
 Explicit docking/sensor/camera subscriptions added; AppConfig and nav2d key sets
@@ -291,6 +313,7 @@ retried: local lychee 0.24.2 rejected the first returned 503 immediately.
 The earlier 8650c4c policy accepted gateway errors as success and is replaced.
 The rosbridge implementation is unchanged; #63 owner adoption remains pending.
 
+<<<<<<< HEAD
 ## Proposed #59 frontend bundle-drift guard (29 November 2026)
 
 Based on main b643dc367a03e10732f5f3d53f8733647cf5d6ec. Web CI builds once
@@ -338,3 +361,26 @@ cases: baseline 5cde60d fails both missing/directory cases and passes the valid
 file control; corrected code passes all three. ROS/node/HTTP boundaries are
 stubbed locally, so this is not a full ROS-module execution claim. The existing
 15 portable bundle tests also pass; the two symlink cases remain for Linux CI.
+=======
+### Camera draft integration after #64 merge (28 November 2026)
+
+Merged main def54951c4c9b0389f7edb84586162103b577d70 into #72, preserving
+both STATE histories, accepted bridge restrictions, strict link checking and
+ROS JUnit retention. Camera implementation is unchanged. The existing camera
+browser JUnit/screenshots retention is retained. Final-head hosted results
+are required; this stays Proposed/draft pending UI-owner adoption. Metadata
+producer bindings, authentication (#71), overlays and hardware remain separate.
+
+## #72 raw stream-topic review correction (29 November 2026)
+
+Integrated main b643dc3 (DCO configuration). New raw-src regressions cover
+all three existing topic choices. Hosted run 46253804995 on tests-only head
+12500a2 demonstrates the encoded-topic failure before this fix. The stream
+URL now keeps topic raw and uses URLSearchParams only for the other options.
+The browser fixture models a server that does not decode topic values and
+asserts the raw src, rather than silently accepting an encoded topic.
+Camera roles and physical identity, timestamp, frame and calibration remain
+Not reported; no new ROS caller or runtime mapping is introduced. #55 drops
+its camera component/test/option changes; #72 owns them. No live stream is
+approved, so this verification remains fixture/component evidence.
+>>>>>>> edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59
