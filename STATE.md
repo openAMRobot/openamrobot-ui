@@ -313,6 +313,84 @@ retried: local lychee 0.24.2 rejected the first returned 503 immediately.
 The earlier 8650c4c policy accepted gateway errors as success and is replaced.
 The rosbridge implementation is unchanged; #63 owner adoption remains pending.
 
+## Proposed #59 frontend bundle-drift guard (29 November 2026)
+
+Based on main b643dc367a03e10732f5f3d53f8733647cf5d6ec. Web CI builds once
+and uploads the exact payload for ROS CI; staging and the isolated installed
+app are compared by filename and SHA-256, including public ROS libraries,
+CSS and other assets. Missing/changed/extra files, invalid manifests and
+broken links/cycles fail; the package root README scaffold alone is excluded.
+Existing sync/build scripts now invoke the guard. Existing installed-app
+cleanup is exercised with an obsolete-asset seed before the real colcon build.
+The installed Flask test client must serve every expected file byte-for-byte.
+Fault controls reject changed/missing/extra assets and restore the test install.
+
+Untracked 24 legacy generated static/app copies while preserving their README
+and all original web sources/licence notices. No generated replacement is
+committed. No dependency manifest, backend API, ROS caller, command/safety
+path or release pin changes. Full receipts belong in workflow artifacts.
+
+Overlap checked with #62, which owns the proposed runtime build-info API;
+that API and twin work are not duplicated here. #51 frontend media and
+#55/#72 CI/STATE work need ordinary rebase/integration, not a second build
+pipeline. UI/backend owner adoption and review are required before merge.
+This does not verify an already running stale deployment or real robot.
+
+Local verification: 15 portable standard-library tests pass. Two real symlink
+cases are reserved for Linux CI because this Windows host lacks file-symlink
+privilege; no skip was added. Disabling mismatch rejection produces five
+failures and one error in the same 15 cases; restoring the guard passes all.
+Bash syntax checks, Python compilation, workflow YAML and diff checks pass.
+Actual frontend/colcon/served-asset validation requires the hosted CI run.
+
+## #74 missing frontend startup correction (30 November 2026)
+
+The Flask executable now rejects a missing installed app/index.html before
+initializing ROS, constructing its node or starting HTTP. The RuntimeError
+names the installed directory, both frontend build/sync scripts and the need
+to rebuild the ROS workspace. A directory named index.html is also rejected.
+Regression tests exercise these two failures and successful startup when the
+file is present, with ROS/node/HTTP boundaries mocked so no robot commands
+or listener are started. Existing bundle comparisons remain unchanged.
+This is the focused correction requested in review 6110282500; owner review
+and adoption are still required and #74 remains draft. No docs install change.
+
+Local isolated main() control-flow check runs the committed three regression
+cases: baseline 5cde60d fails both missing/directory cases and passes the valid
+file control; corrected code passes all three. ROS/node/HTTP boundaries are
+stubbed locally, so this is not a full ROS-module execution claim. The existing
+15 portable bundle tests also pass; the two symlink cases remain for Linux CI.
+### Camera draft integration after #64 merge (28 November 2026)
+
+Merged main def54951c4c9b0389f7edb84586162103b577d70 into #72, preserving
+both STATE histories, accepted bridge restrictions, strict link checking and
+ROS JUnit retention. Camera implementation is unchanged. The existing camera
+browser JUnit/screenshots retention is retained. Final-head hosted results
+are required; this stays Proposed/draft pending UI-owner adoption. Metadata
+producer bindings, authentication (#71), overlays and hardware remain separate.
+
+## #72 raw stream-topic review correction (29 November 2026)
+
+Integrated main b643dc3 (DCO configuration). New raw-src regressions cover
+all three existing topic choices. Hosted run 46253804995 on tests-only head
+12500a2 demonstrates the encoded-topic failure before this fix. The stream
+URL now keeps topic raw and uses URLSearchParams only for the other options.
+The browser fixture models a server that does not decode topic values and
+asserts the raw src, rather than silently accepting an encoded topic.
+Camera roles and physical identity, timestamp, frame and calibration remain
+Not reported; no new ROS caller or runtime mapping is introduced. #55 drops
+its camera component/test/option changes; #72 owns them. No live stream is
+approved, so this verification remains fixture/component evidence.
+
+## #74 integration after camera #72 (30 November 2026)
+
+Integrated main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 after camera #72
+merged, preserving both STATE histories and camera browser/JUnit retention
+alongside the single-artifact bundle pipeline. No guard or startup behavior
+is changed by this integration. An intermediate merge committed STATE conflict
+markers after a shell continued past a failed validation; this follow-up
+removes all three markers and preserves both complete sections. Fresh final-
+head checks are required; intermediate merge results are not acceptance.
 
 ## #55 combined-model preparation (28 November 2026, Proposed)
 
@@ -357,6 +435,7 @@ scrolling; browser controls also require a usable canvas height. Regression
 controls reverting units, old joint-state handling and degraded-state handling
 fail five of six focused cases; restoring the source passes all six.
 
+
 ## #55 symlink-install review correction (29 November 2026)
 
 Added a real filesystem regression for installed mesh-file and directory
@@ -374,6 +453,7 @@ Removed Camera.jsx/Camera.test.jsx changes and HEAD_CAMERA_TOPIC from #55;
 references remain explicitly Not reported; no producer is invented.
 Actual rc.1 installed-model closure and a complete colcon symlink-install
 workspace remain separate validation, not established by filesystem fixtures.
+
 
 ## #55 front-end review corrections (30 November 2026)
 
@@ -397,6 +477,7 @@ exactly those two cases. The follow-up excludes continuous joints from the
 physical-limit warning; the +/-pi display window and raw position readout stay
 unchanged. Revolute/prismatic out-of-limit warnings remain covered.
 
+
 ## #55 effort-only JointState correction (30 November 2026)
 
 Completed the non-blocking review suggestion: an explicit empty position
@@ -411,3 +492,21 @@ passing: effort-only, velocity-only, tracker history/expiry and displayed
 position retention/expiry. The fixed helper is exercised through the real
 read-only hook with fake time. Runtime metadata producers remain unapproved
 and Not reported; owner review/adoption is still required before merge.
+
+## #55 integration after camera #72 (30 November 2026)
+
+Integrated main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 after the approved
+camera-only slice merged. Both STATE histories are preserved; #72 remains
+the sole camera implementation. The existing browser artifact/JUnit setup
+is retained. No metadata producer or new ROS caller is introduced. Fresh
+checks and UI-owner review are required on the resulting head.
+
+
+## #55 rebase after #74 (1 December 2026)
+
+Rebased the ten feature commits from a12337c onto main 632d272, preserving
+main's frontend bundle guard, startup rejection, camera code and both STATE
+histories. No dependencies or runtime contracts change. Camera/metadata work
+stays separate. Live Mode against the running rc.1 twin is NOT RUN and is now
+tracked by non-blocking issue #79; no container rebuild or simulation pass is
+claimed. Fresh head checks and owner review remain required; #55 stays draft.

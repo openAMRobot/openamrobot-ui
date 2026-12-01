@@ -544,6 +544,40 @@ Accepted external contributions require DCO sign-off and a recorded Individual o
 
 See the organization [IP Policy](https://github.com/openAMRobot/.github/blob/main/IP_POLICY.md), [Contribution Guide](https://github.com/openAMRobot/.github/blob/main/CONTRIBUTING.md), and [Contributor Agreement Process](https://github.com/openAMRobot/.github/blob/main/CLA.md).
 
+## Frontend bundle integrity (#59)
+
+Before launching an updated checkout, all three steps are mandatory:
+
+```bash
+bash scripts/build_frontend.sh
+bash scripts/sync_frontend_to_ros.sh
+bash scripts/build_ros.sh
+```
+
+Generated `static/app/` output is no longer tracked in Git. Its README is a
+scaffold, not a usable UI. Sync must follow a fresh frontend build; the ROS
+build wrapper refuses missing or different staged assets before installation
+and compares the installed bundle afterward. It also cleans obsolete installed
+assets using the existing isolated-install path.
+
+To check an existing isolated install explicitly:
+
+```bash
+python3 scripts/check_frontend_bundle.py --expected web/build \
+  --actual ros2/install/openamr_ui_package/share/openamr_ui_package/app
+```
+
+CI builds `web/` once, transports that exact workflow artifact to ROS, compares
+all staged and installed filenames/bytes, rejects stale/missing/extra assets,
+and checks every expected asset through the installed Flask test client.
+Reports are retained in `frontend-bundle-evidence`. Only the root package
+README scaffold is excluded; CSS, images and ROS JavaScript are checked too.
+Installed file/directory symlinks are supported; broken links and cycles fail.
+
+This verifies the CI/canonical build pipeline. It does not identify an already
+running old deployment, make direct `colcon build` a substitute for the steps
+above, or prove robot behavior. The proposed runtime build-info endpoint remains
+separate in #62. No ROS endpoint or command behavior is changed here.
 
 ### Proposed combined-model viewer (#55)
 
