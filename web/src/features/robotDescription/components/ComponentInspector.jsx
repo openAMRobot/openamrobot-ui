@@ -2,6 +2,7 @@ import React from "react";
 import * as THREE from "three";
 
 import { DashboardCard, EmptyState } from "../../../shared/ui/Dashboard";
+import { jointPositionText, jointRange } from "../jointPresentation";
 
 const fmt = (n, digits = 4) => (typeof n === "number" ? n.toFixed(digits).replace(/\.?0+$/, (m) => (m === "." ? "" : m)) : "—");
 const fmtVec = (v, digits = 4) => (v ? `${fmt(v.x ?? v[0], digits)}, ${fmt(v.y ?? v[1], digits)}, ${fmt(v.z ?? v[2], digits)}` : "—");
@@ -48,6 +49,8 @@ const JointInfo = ({ joint }) => {
   const childLinkName = childLink ? childLink.urdfName || childLink.name : "—";
   const isFixed = joint.jointType === "fixed";
   const isContinuous = joint.jointType === "continuous";
+  const isPrismatic = joint.jointType === "prismatic";
+  const range = jointRange(joint);
   const angle = joint.angle ?? 0;
   const rpy = tempEuler.setFromQuaternion(joint.quaternion, "ZYX");
   const isMimic = Boolean(joint.mimicJoint);
@@ -59,21 +62,21 @@ const JointInfo = ({ joint }) => {
       <Row label="Parent link">{parentLink}</Row>
       <Row label="Child link">{childLinkName}</Row>
       <Row label="Joint axis">{isFixed ? "n/a (fixed)" : fmtVec(joint.axis, 2)}</Row>
-      <Row label="Current position">
-        {isFixed ? "n/a (fixed)" : `${fmt(angle, 4)} rad (${fmt((angle * 180) / Math.PI, 2)}°)`}
+      <Row label="Model position">
+        {isFixed ? "n/a (fixed)" : jointPositionText(joint.jointType, angle)}
       </Row>
       <Row label="Lower / upper limit">
         {isFixed
           ? "n/a (fixed)"
           : isContinuous
             ? "unlimited (continuous joint)"
-            : `${fmt(joint.limit.lower, 4)} … ${fmt(joint.limit.upper, 4)} rad`}
+            : range ? `${jointPositionText(joint.jointType, range.lower)} to ${jointPositionText(joint.jointType, range.upper)}` : "Limits unavailable"}
       </Row>
       <Row label="Velocity limit">
-        {!isFixed && joint.limit.velocity ? `${fmt(joint.limit.velocity, 4)} rad/s` : "not specified in URDF"}
+        {!isFixed && Number.isFinite(joint.limit?.velocity) ? `${fmt(joint.limit.velocity, 4)} ${isPrismatic ? "m/s" : "rad/s"}` : "not specified in URDF"}
       </Row>
       <Row label="Effort limit">
-        {!isFixed && joint.limit.effort ? `${fmt(joint.limit.effort, 4)} N·m` : "not specified in URDF"}
+        {!isFixed && Number.isFinite(joint.limit?.effort) ? `${fmt(joint.limit.effort, 4)} ${isPrismatic ? "N" : "N m"}` : "not specified in URDF"}
       </Row>
       <Row label="Origin position">{fmtVec(joint.position, 4)} m</Row>
       <Row label="Origin orientation (rpy)" title="Roll, pitch, yaw — rotation around each axis">

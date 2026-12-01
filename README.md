@@ -578,3 +578,41 @@ This verifies the CI/canonical build pipeline. It does not identify an already
 running old deployment, make direct `colcon build` a substitute for the steps
 above, or prove robot behavior. The proposed runtime build-info endpoint remains
 separate in #62. No ROS endpoint or command behavior is changed here.
+
+### Proposed combined-model viewer (#55)
+
+The existing Robot Description page retains the platform view and can load a
+combined description received on `/robot_description`. Source the installed
+`openamrobot_description`, `openamrobot_upperbody_description` and
+`openarm_description` packages before starting the existing Flask backend.
+Its existing asset route maps only those installed package shares. A missing
+package, mesh or texture is an error, not evidence that the model loaded fully.
+No source checkout is fetched or Xacro configuration selected by this viewer.
+
+Description Mode sliders change only the local model. Prismatic units are
+metres/millimetres; bounds and local reset positions come from the parsed URDF,
+not a fixed lift travel value. Live Mode remains read-only. Missing, invalid,
+expired or disconnected model measurements are unknown. A model pose is not
+an authoritative robot position or a readiness indication.
+
+Configuration identity, deployed source revision and calibration references
+remain unknown until their owner-approved producer exists. The prototype's
+historical checked-against revision is not a running-revision claim.
+
+Pure resource and bridge checks (without ROS):
+
+```sh
+python3 -m pytest -q ros2/src/openamr_ui_package/test/test_description_resources.py ros2/src/openamr_ui_package/test/test_rosbridge_allowlist.py
+```
+
+The existing Playwright command also exercises a synthetic combined model at
+the two configured viewport sizes. CI retains its JUnit and screenshots in
+`browser-test-evidence`. These fixtures do not validate an installed robot
+model, simulator integration, calibration or hardware.
+
+Installed description shares are trusted server inputs. Both normal installs
+and colcon `--symlink-install` resources are supported; URL traversal is
+rejected before joining paths, while installed file/directory symlinks may
+point into the source checkout. This is not a sandbox for untrusted writable
+package shares. Camera changes belong exclusively to #72; no head-camera
+option or runtime role binding is introduced by #55.

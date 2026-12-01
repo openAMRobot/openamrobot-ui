@@ -391,3 +391,122 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+## #55 combined-model preparation (28 November 2026, Proposed)
+
+Integrated UI main def54951c4c9b0389f7edb84586162103b577d70 (#64) into the
+existing upper-body draft. Existing viewer and platform fallback are retained.
+Installed description resources use the existing asset route for
+openamrobot_description, openamrobot_upperbody_description and
+openarm_description; missing packages/assets and unsafe paths fail explicitly.
+The parsed URDF supplies prismatic limits and local reset poses. Linear units
+are m/mm; angular units remain rad/deg. Live sliders remain disabled; missing,
+invalid, expired and reconnected measurements are unknown rather than zero.
+The robot_description caller is subscription-only in the bridge allowlist.
+
+Local Node 20 verification: 26 frontend suites / 200 tests passed, zero skips.
+Pure Python resource/allowlist verification: 20 passed. Added browser controls
+use synthetic geometry and the existing URDFLoader; they are not physical or
+accepted-model evidence. Exact final-head hosted results belong in the PR.
+
+Pending owner inputs: configuration ID producer, running source revision,
+calibration references and selected installed-model environment. The historical
+4629075 source reference is a prototype check, not the deployed revision.
+Actual model mesh/material/texture closure, ROS transient-local delivery,
+simulator and connected-robot checks remain unverified. PR #55 stays Proposed
+and draft pending UI/model-owner adoption. No new command endpoints or runtime
+metadata contract are introduced. Camera implementation remains in #72;
+telemetry/readiness and manipulation contracts stay separate.
+
+Hosted run 46196012790 on b70d9e1 passed Web (200 tests/build), ROS and
+links; repository quality passed separately. Browser controls passed 42/44:
+the two failures were an ambiguous current-value selector when local home
+matched the lower limit. The follow-up scopes that assertion to the current
+value row without changing model code or removing the limit/value checks.
+Final browser results are required before claiming the suite green.
+
+Run 46196288957 on 85e3ba0 passed all four CI jobs, with 200 frontend tests
+and 44 browser tests. Downloaded browser artifact 15283203235 matched SHA-256
+385f497ed41db28240aba5381c42ce1cce67516b593655268839fc7e69c3f8a7;
+its JUnit has 44 cases and no failures/errors/skips. Screenshot inspection
+found fixed-height panel compression at 1280x800. The follow-up removes those
+page/child height constraints, retains the existing viewer and permits page
+scrolling; browser controls also require a usable canvas height. Regression
+controls reverting units, old joint-state handling and degraded-state handling
+fail five of six focused cases; restoring the source passes all six.
+
+
+## #55 symlink-install review correction (29 November 2026)
+
+Added a real filesystem regression for installed mesh-file and directory
+symlinks into source checkouts, plus broken-link and traversal controls.
+This first regression commit retains the reviewed resolver so hosted Linux
+CI can demonstrate the failure before applying the correction. Windows host
+cannot create file symlinks (WinError 1314); no skip is added to the test.
+Camera overlap removal and the resolver fix follow in the same draft.
+
+The resolver correction keeps URL traversal/absolute/backslash/NUL checks,
+checks the joined path lexically and follows trusted installed resource links
+when serving. Added Flask coverage for three symlink-installed package shares.
+Removed Camera.jsx/Camera.test.jsx changes and HEAD_CAMERA_TOPIC from #55;
+#72 owns the camera. Configuration ID, running revision and calibration
+references remain explicitly Not reported; no producer is invented.
+Actual rc.1 installed-model closure and a complete colcon symlink-install
+workspace remain separate validation, not established by filesystem fixtures.
+
+
+## #55 front-end review corrections (30 November 2026)
+
+Review 6110307486 accepted the actual installed rc.1 resource checks recorded
+in comment 7269200150: normal and symlink builds, 30 meshes served in each,
+plus loader checks. This does not establish live ROS delivery or physical
+acceptance. The checked-against source now names tag v2.0.0-rc.1, upperbody
+6687f65b8bd03f83ef6c38a7ddaf47eb3bfd18ac, and the hp30 default. Runtime
+revision/configuration/calibration remain Not reported; hp25 is still flagged.
+
+Added regressions for continuous wheels reporting beyond the +/-pi display
+window and a bounded-joint warning control. This first commit retains the old
+warning logic so the hosted Web tests can demonstrate the failure. A focused
+follow-up removes only that false continuous-joint warning. Other non-blocking
+review suggestions and camera scope remain separate; #55 stays Proposed/draft.
+
+Negative control 4f2876f ran all 203 frontend cases in hosted run 46455421883:
+the two continuous-wheel cases failed and 201 passed, including the bounded
+warning control and rc.1 source label. The local focused suite also failed
+exactly those two cases. The follow-up excludes continuous joints from the
+physical-limit warning; the +/-pi display window and raw position readout stay
+unchanged. Revolute/prismatic out-of-limit warnings remain covered.
+
+
+## #55 effort-only JointState correction (30 November 2026)
+
+Completed the non-blocking review suggestion: an explicit empty position
+array reports no position update, preserving existing position samples and
+their original age. Effort/velocity-only messages cannot refresh stale data.
+Non-array positions, nonempty length mismatches and non-finite values retain
+the invalid-data behavior. The ROS Jazzy JointState definition permits empty
+arrays; no topic, interface, clock or readiness contract is introduced.
+
+Four new regression cases fail against b49d9e7 with 15 existing focused cases
+passing: effort-only, velocity-only, tracker history/expiry and displayed
+position retention/expiry. The fixed helper is exercised through the real
+read-only hook with fake time. Runtime metadata producers remain unapproved
+and Not reported; owner review/adoption is still required before merge.
+
+## #55 integration after camera #72 (30 November 2026)
+
+Integrated main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 after the approved
+camera-only slice merged. Both STATE histories are preserved; #72 remains
+the sole camera implementation. The existing browser artifact/JUnit setup
+is retained. No metadata producer or new ROS caller is introduced. Fresh
+checks and UI-owner review are required on the resulting head.
+
+
+## #55 rebase after #74 (1 December 2026)
+
+Rebased the ten feature commits from a12337c onto main 632d272, preserving
+main's frontend bundle guard, startup rejection, camera code and both STATE
+histories. No dependencies or runtime contracts change. Camera/metadata work
+stays separate. Live Mode against the running rc.1 twin is NOT RUN and is now
+tracked by non-blocking issue #79; no container rebuild or simulation pass is
+claimed. Fresh head checks and owner review remain required; #55 stays draft.

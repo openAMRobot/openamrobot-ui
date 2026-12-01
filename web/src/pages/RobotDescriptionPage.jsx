@@ -14,6 +14,21 @@ import JointSliderPanel from "../features/robotDescription/components/JointSlide
 import DisplayLayerControls from "../features/robotDescription/components/DisplayLayerControls";
 import ModelLoadStatus from "../features/robotDescription/components/ModelLoadStatus";
 import DescriptionModeBanner from "../features/robotDescription/components/DescriptionModeBanner";
+import { localHome } from "../features/robotDescription/jointPresentation";
+import useRobotDescriptionTopic from "../features/upperBody/hooks/useRobotDescriptionTopic";
+import useUpperBodyJointStates from "../features/upperBody/hooks/useUpperBodyJointStates";
+import CandidateModelBanner from "../features/upperBody/components/CandidateModelBanner";
+import UpperBodyPanel from "../features/upperBody/components/UpperBodyPanel";
+import LiftPanel from "../features/upperBody/components/LiftPanel";
+import {
+  FLOOR_FRAME,
+  LIFT_JOINT,
+  SHOULDER_LINKS,
+  findPlaceholderLinks,
+  isCombinedDescription,
+  linkHeightAbove,
+  readLiftBounds,
+} from "../features/upperBody/upperBodyModel";
 
 const DEFAULT_LAYERS = {
   visual: true,
@@ -54,6 +69,33 @@ const RobotDescriptionPage = () => {
     };
   }, []);
 
+  // The combined OpenAMRobot 2.0 model, when the robot publishes it. It
+  // replaces the backend's platform-only model; meshes still resolve through
+  // the backend's package map.
+  const publishedUrdf = useRobotDescriptionTopic({ ros });
+  const combinedUrdf = useMemo(
+    () => (isCombinedDescription(publishedUrdf) ? publishedUrdf : null),
+    [publishedUrdf],
+  );
+  const placeholderLinks = useMemo(() => findPlaceholderLinks(combinedUrdf), [combinedUrdf]);
+  const liftBounds = useMemo(() => readLiftBounds(combinedUrdf), [combinedUrdf]);
+  const sceneManifest = useMemo(() => {
+    if (!combinedUrdf) return manifest;
+    return {
+      ...(manifest || {}),
+      displayName: "OpenAMRobot 2.0 (candidate model)",
+      available: true,
+      urdfText: combinedUrdf,
+      packages: manifest?.packages || {},
+    };
+  }, [manifest, combinedUrdf]);
+
+  const { positions: upperBodyPositions, freshness: upperBodyFreshness } = useUpperBodyJointStates({ ros });
+  const shoulderM = useMemo(
+    () => (combinedUrdf ? linkHeightAbove(combinedUrdf, FLOOR_FRAME, SHOULDER_LINKS.left, upperBodyPositions) : null),
+    [combinedUrdf, upperBodyPositions],
+  );
+
   const handleSelect = (name, kind) => setSelected({ name, kind });
 
   const { pose, source: poseSource } = useRobotPose({ mode, ros });
@@ -68,7 +110,7 @@ const RobotDescriptionPage = () => {
     toggleFullscreen,
     isFullscreen,
     setJointValues: applyJointValuesToScene,
-  } = useRobotScene({ manifest, layers, selected, onSelect: handleSelect, pose, path });
+  } = useRobotScene({ manifest: sceneManifest, layers, selected, onSelect: handleSelect, pose, path });
 
   const movableJointNames = useMemo(
     () =>
@@ -80,12 +122,14 @@ const RobotDescriptionPage = () => {
     [robot],
   );
 
+  const homeValues = useMemo(() => Object.fromEntries(Object.values(robot?.joints || {}).filter((j) => j.jointType !== "fixed").map((j) => [j.urdfName || j.name, localHome(j)])), [robot]);
+
   const {
     values: jointValues,
     setJointValue,
     resetJoints,
     liveConnected,
-  } = useJointStates({ mode, ros, jointNames: movableJointNames });
+  } = useJointStates({ mode, ros, jointNames: movableJointNames, homeValues });
 
   useEffect(() => {
     applyJointValuesToScene(jointValues);
@@ -94,9 +138,9 @@ const RobotDescriptionPage = () => {
   const handleLayerChange = (key, value) => setLayers((prev) => ({ ...prev, [key]: value }));
 
   return (
-    <div className="sectionHeight flex flex-col gap-5 py-4 sm:gap-6 sm:py-6 xl:h-[calc(100vh-145px)] xl:min-h-0">
+    <div className="sectionHeight flex flex-col gap-5 py-4 sm:gap-6 sm:py-6">
       <SectionHeader
-        eyebrow={manifest ? manifest.displayName : "Digital twin"}
+        eyebrow={sceneManifest ? sceneManifest.displayName : "Digital twin"}
         title="Robot description"
         description="Explore a 3D model of the robot's parts and joints, built from its design files — no robot connection needed. (Technically: its URDF/Xacro description.)"
       />
@@ -104,6 +148,8 @@ const RobotDescriptionPage = () => {
       {manifestError ? (
         <p className="text-sm text-statusRed">Could not load the robot description manifest: {manifestError}</p>
       ) : null}
+
+      {combinedUrdf ? <CandidateModelBanner placeholderLinks={placeholderLinks} /> : null}
 
       <DescriptionModeBanner
         mode={mode}
@@ -114,9 +160,9 @@ const RobotDescriptionPage = () => {
         pathPointCount={path?.length || 0}
       />
 
-      <div className="grid min-w-0 flex-1 gap-4 xl:min-h-0 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.85fr)] xl:gap-5">
-        <section className="flex min-w-0 flex-col gap-4 xl:min-h-0">
-          <div className="h-[420px] min-w-0 sm:h-[520px] xl:h-auto xl:flex-1 xl:min-h-0">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,0.85fr)] xl:gap-5">
+        <section className="flex min-w-0 flex-col gap-4">
+          <div className="h-[420px] min-w-0 sm:h-[520px]">
             <RobotModelViewer
               containerRef={containerRef}
               status={status}
@@ -127,15 +173,22 @@ const RobotDescriptionPage = () => {
             />
           </div>
           <DisplayLayerControls robot={robot} layers={layers} onChange={handleLayerChange} />
-          <ModelLoadStatus manifest={manifest} status={status} />
+          <ModelLoadStatus manifest={sceneManifest} status={status} />
         </section>
 
-        <section className="flex min-w-0 flex-col gap-4 xl:min-h-0">
-          <div className="h-[280px] min-w-0 xl:h-auto xl:flex-1 xl:min-h-0">
+        <section className="flex min-w-0 flex-col gap-4 [&>*]:shrink-0">
+          <div className="h-[280px] min-w-0">
             <KinematicTree robot={robot} selected={selected} onSelect={handleSelect} />
           </div>
+          <UpperBodyPanel positions={upperBodyPositions} freshness={upperBodyFreshness} />
+          <LiftPanel
+            liftPositionM={upperBodyPositions[LIFT_JOINT]}
+            shoulderM={shoulderM}
+            freshness={upperBodyFreshness.lift}
+            limits={liftBounds}
+          />
           <ComponentInspector robot={robot} selected={selected} meshesReady={status.stage === "ready"} />
-          <div className="h-[360px] min-w-0 xl:h-auto xl:flex-1 xl:min-h-0">
+          <div className="h-[360px] min-w-0">
             <JointSliderPanel
               robot={robot}
               jointValues={jointValues}
