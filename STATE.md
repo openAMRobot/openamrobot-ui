@@ -313,6 +313,53 @@ retried: local lychee 0.24.2 rejected the first returned 503 immediately.
 The earlier 8650c4c policy accepted gateway errors as success and is replaced.
 The rosbridge implementation is unchanged; #63 owner adoption remains pending.
 
+## Proposed #59 frontend bundle-drift guard (29 November 2026)
+
+Based on main b643dc367a03e10732f5f3d53f8733647cf5d6ec. Web CI builds once
+and uploads the exact payload for ROS CI; staging and the isolated installed
+app are compared by filename and SHA-256, including public ROS libraries,
+CSS and other assets. Missing/changed/extra files, invalid manifests and
+broken links/cycles fail; the package root README scaffold alone is excluded.
+Existing sync/build scripts now invoke the guard. Existing installed-app
+cleanup is exercised with an obsolete-asset seed before the real colcon build.
+The installed Flask test client must serve every expected file byte-for-byte.
+Fault controls reject changed/missing/extra assets and restore the test install.
+
+Untracked 24 legacy generated static/app copies while preserving their README
+and all original web sources/licence notices. No generated replacement is
+committed. No dependency manifest, backend API, ROS caller, command/safety
+path or release pin changes. Full receipts belong in workflow artifacts.
+
+Overlap checked with #62, which owns the proposed runtime build-info API;
+that API and twin work are not duplicated here. #51 frontend media and
+#55/#72 CI/STATE work need ordinary rebase/integration, not a second build
+pipeline. UI/backend owner adoption and review are required before merge.
+This does not verify an already running stale deployment or real robot.
+
+Local verification: 15 portable standard-library tests pass. Two real symlink
+cases are reserved for Linux CI because this Windows host lacks file-symlink
+privilege; no skip was added. Disabling mismatch rejection produces five
+failures and one error in the same 15 cases; restoring the guard passes all.
+Bash syntax checks, Python compilation, workflow YAML and diff checks pass.
+Actual frontend/colcon/served-asset validation requires the hosted CI run.
+
+## #74 missing frontend startup correction (30 November 2026)
+
+The Flask executable now rejects a missing installed app/index.html before
+initializing ROS, constructing its node or starting HTTP. The RuntimeError
+names the installed directory, both frontend build/sync scripts and the need
+to rebuild the ROS workspace. A directory named index.html is also rejected.
+Regression tests exercise these two failures and successful startup when the
+file is present, with ROS/node/HTTP boundaries mocked so no robot commands
+or listener are started. Existing bundle comparisons remain unchanged.
+This is the focused correction requested in review 6110282500; owner review
+and adoption are still required and #74 remains draft. No docs install change.
+
+Local isolated main() control-flow check runs the committed three regression
+cases: baseline 5cde60d fails both missing/directory cases and passes the valid
+file control; corrected code passes all three. ROS/node/HTTP boundaries are
+stubbed locally, so this is not a full ROS-module execution claim. The existing
+15 portable bundle tests also pass; the two symlink cases remain for Linux CI.
 ### Camera draft integration after #64 merge (28 November 2026)
 
 Merged main def54951c4c9b0389f7edb84586162103b577d70 into #72, preserving
@@ -334,3 +381,13 @@ Camera roles and physical identity, timestamp, frame and calibration remain
 Not reported; no new ROS caller or runtime mapping is introduced. #55 drops
 its camera component/test/option changes; #72 owns them. No live stream is
 approved, so this verification remains fixture/component evidence.
+
+## #74 integration after camera #72 (30 November 2026)
+
+Integrated main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 after camera #72
+merged, preserving both STATE histories and camera browser/JUnit retention
+alongside the single-artifact bundle pipeline. No guard or startup behavior
+is changed by this integration. An intermediate merge committed STATE conflict
+markers after a shell continued past a failed validation; this follow-up
+removes all three markers and preserves both complete sections. Fresh final-
+head checks are required; intermediate merge results are not acceptance.
