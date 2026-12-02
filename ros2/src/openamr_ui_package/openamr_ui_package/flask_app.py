@@ -1163,6 +1163,19 @@ def resume_replay():
     return jsonify({"paused": False})
 
 
+@app.get("/api/build-info")
+def frontend_build_info():
+    from .frontend_bundle import BundleError, verify_build_info
+
+    try:
+        response = jsonify(verify_build_info(REACT_BUILD_DIR))
+    except BundleError:
+        response = jsonify(ok=False, error="No verified frontend build")
+        response.status_code = 503
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/ros/<path:filename>")
 def serve_ros_libs(filename: str):
     # Serve legacy ROS web libs placed under build/ros/
@@ -1174,11 +1187,16 @@ def serve_ros_libs(filename: str):
 def serve_spa(path: str):
     # If someone requests a real file that exists in the build root (e.g., favicon.ico)
     requested = os.path.join(REACT_BUILD_DIR, path)
-    if path and os.path.exists(requested) and os.path.isfile(requested):
+    if path and path != "index.html" and os.path.isfile(requested):
         return send_from_directory(REACT_BUILD_DIR, path)
 
     # Otherwise return React index.html (SPA routing)
-    return send_from_directory(REACT_BUILD_DIR, "index.html")
+    verification = frontend_build_info()
+    if verification.status_code != 200:
+        return verification
+    response = send_from_directory(REACT_BUILD_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 class ParamFlask(Node):

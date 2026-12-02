@@ -36,6 +36,21 @@ class FrontendBundleTest(unittest.TestCase):
         (self.actual / "README.md").write_text("package scaffold")
         self.assertEqual(guard.compare(self.expected, self.actual)["files_verified"], 5)
 
+    def test_runtime_receipt_matches_ci_comparison(self):
+        commit = "a" * 40
+        guard.write_build_info(self.expected, commit)
+        shutil.copyfile(self.expected / "build-info.json", self.actual / "build-info.json")
+        receipt = guard.verify_build_info(self.actual)
+        self.assertEqual(receipt["commit"], commit)
+        self.assertEqual(receipt["payload_sha256"], guard.compare(self.expected, self.actual)["payload_sha256"])
+        (self.actual / "static/css/main.css").write_bytes(b"stale non-JavaScript asset")
+        with self.assertRaisesRegex(guard.BundleError, "differs from its build info"):
+            guard.verify_build_info(self.actual)
+
+    def test_runtime_rejects_missing_build_info(self):
+        with self.assertRaisesRegex(guard.BundleError, "No readable"):
+            guard.verify_build_info(self.actual)
+
     def test_changed_index_fails(self):
         (self.actual / "index.html").write_bytes(b"old index")
         with self.assertRaisesRegex(guard.BundleError, "changed"):
