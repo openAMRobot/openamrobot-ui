@@ -391,3 +391,15 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+## Proposed PR 2 telemetry fixture (30 November 2026)
+
+Prepared from main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 using the prior
+local PR 2/3 preparation. This draft contains only read-only synthetic
+telemetry/readiness UI and its separate loopback preview; production routes,
+Config/Demo Mode, backend/ROS callers and command paths are unchanged.
+Missing/stale/disconnected values stay unknown; explicit fixture labels avoid
+claiming readiness or physical data. Existing toolchain dependencies are reused.
+CI adds state controls and isolated browser checks with retained evidence.
+Owner adoption and approved producer/runtime contracts are required before
+production integration. It does not establish robot or safety acceptance.
