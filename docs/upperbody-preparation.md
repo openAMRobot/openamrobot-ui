@@ -50,3 +50,17 @@ https://github.com/openAMRobot/openamrobot-ui/pull/68#issuecomment-7284502979
 PR 3 will build on this fixture infrastructure with a local manipulation
 state-flow preview. Its production commands remain gated on interfaces #36
 integration plus deployed ownership/planning/execution servers.
+
+## Proposed PR 3: local manipulation workflow
+
+This stacked draft extends PR #76 using the same preview commands. Select the
+ready fixture, Plan fixture, supply a plan, Preview fixture, supply a preview,
+then Execute fixture locally. This only transitions local JavaScript state;
+it sends no robot command and previews no real trajectory. Terminal results
+are supplied fixtures, not executor evidence. Disconnect/reconnect clears
+the operation and never retries it. Missing, stale, mismatched or unowned
+inputs block the flow. Gripper, Cartesian and lift execution are unsupported.
+
+Production integration waits for interfaces #36 and agreed deployed servers,
+controller ownership, freshness, readiness and gripper contracts. Every future
+ROS caller requires endpoint classification, allowlist coverage and tests.
