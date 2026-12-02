@@ -33,6 +33,8 @@ import ast
 import fnmatch
 import os
 import json
+import runpy
+from pathlib import Path
 
 import pytest
 import re
@@ -394,3 +396,25 @@ def test_introspection_does_not_grant_unlisted_topic_access():
     assert not _allowed('/unlisted_topic', bridge['topics_pub_glob'])
     assert not _allowed('/unlisted_topic', bridge['topics_sub_glob'])
     assert rosapi['params_glob'] == []
+
+
+@pytest.mark.parametrize('manual_drive', [False, True])
+def test_twin_policy_uses_classified_names(manual_drive):
+    # The twin intentionally exposes a narrower subset of the operator UI policy.
+    # Three subscriptions are specific to its telemetry and classified here.
+    package = Path(PKG_DIR).parent / 'openamr_ui_bringup'
+    twin = runpy.run_path(str(package / 'launch' / 'twin.launch.py'))
+    policy = twin['load_allowlist'](package / 'config' / twin['ALLOWLIST_FILE'])
+    params = twin['bridge_parameters'](policy, manual_drive)
+    _, main_bridge, _ = _effective_globs()
+    _assert_classified(_appconfig(), _nav2d_topics())
+    allowed_extras = {
+        'topics_sub_glob': {'/navigation/status', '/safety/stop_state', '/baseline1/mission_status'},
+    }
+    for kind in PROTOCOL_GLOBS:
+        names = _parse_glob_string(params[kind])
+        assert names is not None, f'Twin has no restriction for {kind}'
+        unknown = set(names) - set(main_bridge[kind]) - allowed_extras.get(kind, set())
+        assert not unknown, f'Twin {kind} contains unclassified names: {sorted(unknown)}'
+    assert params['topics_glob'] == '[]'
+    assert twin['rosapi_parameters']() == {'params_glob': '[]'}

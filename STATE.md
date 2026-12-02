@@ -391,3 +391,13 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+### Proposed post-rc.1 twin profile (follow-up to #62)
+
+- Base is main at `632d2725e5c15f6e94ad9846c3f66ef7253f1f30`, including
+  #64 and #74. Twin CI pins the merged platform #90 revision.
+- The main allowlist guard covers the twin policy. The twin keeps the
+  narrower permissions and loopback default.
+- The opt-in workflow verifies the served production bundle with the #74
+  comparator and exercises the Map route without requiring Reporting Mode.
+- Current-head Gazebo and browser evidence is pending a hosted run.
