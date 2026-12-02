@@ -142,3 +142,10 @@ original bundle. Run that fault control only on a disposable test install.
 No generated bundle should be committed. CI passes the same-run frontend
 artifact to ROS rather than rebuilding it with another environment or copying
 an old checked-in bundle. Receipts are retained as workflow artifacts.
+
+### Runtime bundle status
+
+The sync script writes `build-info.json` into the fresh build before copying it
+to the ROS package. `GET /api/build-info` reports the stamped Git revision and
+the verified complete payload digest. Flask returns 503 for unverifiable SPA
+HTML. Rebuild, sync and rebuild the ROS package to refresh an old installation.

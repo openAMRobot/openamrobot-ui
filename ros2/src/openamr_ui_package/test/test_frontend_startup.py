@@ -1,4 +1,5 @@
 """An unstaged frontend must fail before ROS or the HTTP server starts."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -53,3 +54,27 @@ class FrontendStartupTest(unittest.TestCase):
             initialize.assert_called_once_with()
             node.assert_called_once_with()
             serve.assert_called_once()
+
+    def test_build_info_and_spa_agree_on_payload_drift(self):
+        from openamr_ui_package.frontend_bundle import write_build_info
+
+        (self.root / "index.html").write_text("<html>frontend</html>", encoding="utf-8")
+        (self.root / "main.js").write_text("fresh", encoding="utf-8")
+        (self.root / "asset-manifest.json").write_text(
+            json.dumps({"files": {"main.js": "/main.js"}}), encoding="utf-8"
+        )
+        commit = "a" * 40
+        write_build_info(self.root, commit)
+        with mock.patch.object(self.module, "REACT_BUILD_DIR", str(self.root)):
+            client = self.module.app.test_client()
+            info = client.get("/api/build-info")
+            self.assertEqual(info.status_code, 200)
+            self.assertEqual(info.get_json()["commit"], commit)
+            self.assertEqual(client.get("/").status_code, 200)
+
+            (self.root / "main.js").write_text("stale", encoding="utf-8")
+            for path in ("/api/build-info", "/", "/index.html", "/map"):
+                with self.subTest(path=path):
+                    response = client.get(path)
+                    self.assertEqual(response.status_code, 503)
+                    self.assertFalse(response.get_json()["ok"])

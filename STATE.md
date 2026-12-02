@@ -391,3 +391,10 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+### Proposed runtime frontend verification (follow-up to #62)
+
+- Sync stamps the fully built frontend with its source revision and content digest.
+- The SPA returns 503 when the installed payload differs from the stamped build.
+  The runtime endpoint reports the same complete payload digest as the #74 comparison.
+- Local proof is through pure file and digest tests. Installed ROS remains a CI check.
