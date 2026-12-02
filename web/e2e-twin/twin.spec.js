@@ -3,7 +3,7 @@ const { test, expect } = require("@playwright/test");
 
 const goal = { id: "twin-goal", name: "TwinGoal", x: 1.0, y: 0.0, z: 0.0, w: 1.0 };
 
-test("connects, resumes, and cancels a navigation goal on the twin", async ({ page }) => {
+test("connects, resumes, cancels and stops navigation on the twin", async ({ page }) => {
   await page.addInitScript((waypoint) => {
     localStorage.setItem("openamrOnboardingSeen", "true");
     localStorage.setItem("openamrRuntimeConfig", JSON.stringify({ demoMode: false }));
@@ -18,10 +18,18 @@ test("connects, resumes, and cancels a navigation goal on the twin", async ({ pa
   await page.getByRole("button", { name: "Confirm resume", exact: true }).click();
   await expect(resume).toBeHidden({ timeout: 30000 });
 
-  await page.getByRole("button", { name: /TwinGoal/ }).click();
+  const waypoint = page.getByRole("button", { name: /^(?:\u25b8 )?TwinGoal$/ });
+  await waypoint.click();
   const cancel = page.getByRole("button", { name: "Cancel", exact: true });
   await expect(cancel).toBeVisible({ timeout: 30000 });
   await cancel.click();
-  await expect(page.getByText("Canceled", { exact: true }).first())
-    .toBeVisible({ timeout: 30000 });
+  const canceled = page.getByText("Canceled", { exact: true }).first();
+  await expect(canceled).toBeVisible({ timeout: 30000 });
+
+  await waypoint.click();
+  await expect(page.getByText("Navigating", { exact: true })).toBeVisible({ timeout: 30000 });
+  await page.getByRole("button", { name: "Stop (software)", exact: true }).first().click();
+  await expect(page.getByText(/The platform stop lock is engaged/))
+    .toBeVisible({ timeout: 10000 });
+  await expect(canceled).toBeVisible({ timeout: 30000 });
 });
