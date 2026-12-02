@@ -16,12 +16,12 @@ it("shows the shared display verbatim and preserves row freshness", () => {
     task: null,
   });
   const { rerender } = render(<OperatorStatusPanel />);
-  expect(screen.getByText("STOPPED (SOFTWARE)")).toBeInTheDocument();
-  expect(screen.getByText("Ready (Stale)")).toBeInTheDocument();
-  expect(screen.queryByText("Physical E-stop")).not.toBeInTheDocument();
+  expect(screen.getByText("STOPPED (SOFTWARE)")).toBeTruthy();
+  expect(screen.getByText("Ready (Stale)")).toBeTruthy();
+  expect(screen.queryByText("Physical E-stop")).toBeNull();
 
   useReporting.mockReturnValue({ display: "DISCONNECTED", reason: "No connection", rows: [], task: null });
   rerender(<OperatorStatusPanel />);
-  expect(screen.getByText("DISCONNECTED")).toBeInTheDocument();
-  expect(screen.queryByText("Ready (Stale)")).not.toBeInTheDocument();
+  expect(screen.getByText("DISCONNECTED")).toBeTruthy();
+  expect(screen.queryByText("Ready (Stale)")).toBeNull();
 });
