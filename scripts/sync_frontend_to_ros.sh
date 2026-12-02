@@ -20,4 +20,7 @@ find "${ROS_APP_DIR}" -mindepth 1 ! -name README.md -exec rm -rf {} +
 echo "[sync] Copying full React build into ROS2 package static/app/ ..."
 cp -a "${WEB_BUILD_DIR}/." "${ROS_APP_DIR}/"
 
+python3 "${REPO_ROOT}/scripts/check_frontend_bundle.py" \
+  --expected "${WEB_BUILD_DIR}" --actual "${ROS_APP_DIR}"
+
 echo "[sync] OK: Synced frontend build to ${ROS_APP_DIR}"
