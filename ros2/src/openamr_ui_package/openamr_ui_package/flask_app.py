@@ -1204,6 +1204,13 @@ SSL_KEY_FILE = os.environ.get(
 
 
 def main():
+    index_path = os.path.join(REACT_BUILD_DIR, "index.html")
+    if not os.path.isfile(index_path):
+        raise RuntimeError(
+            f"Frontend index.html is missing from {REACT_BUILD_DIR}. "
+            "From the repository root, run bash scripts/build_frontend.sh, "
+            "then bash scripts/sync_frontend_to_ros.sh and rebuild the ROS workspace."
+        )
     rclpy.init()
     node = ParamFlask()
 
