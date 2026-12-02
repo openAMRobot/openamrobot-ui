@@ -110,7 +110,7 @@ is [faulted-600x960.png](reporting-mode/faulted-600x960.png):
 |---|---|---|---|
 | Connection | rosbridge WebSocket (roslibjs `connection`, `close`, `error`) | rosbridge_suite 2.7.1 has WebSocket ping off by default (`websocket_ping_interval` 0.0) and a browser cannot observe pings, so there is no protocol heartbeat | Disconnected on `close` or `error` |
 | Software stop lock | `/safety/stop_lock`, `std_msgs/Bool` | Republished on every 20 Hz tick of the stop gate (`TICK_HZ` 20, openamr-platform-sw#90) | 1 s (20 missed ticks). This also serves as the link heartbeat. |
-| Navigation | `/navigation/status`, `openamr_nav_msgs/NavigationStatus` (contract version 1) | On change, and at least once per 2 Hz heartbeat | 1.5 s (3 heartbeats) |
+| Navigation | `/navigation/status`, `openamr_nav_msgs/NavigationStatus` (contract versions 1 and 2) | On change, and at least once per 2 Hz heartbeat | 1.5 s (3 heartbeats) |
 | Diagnostics | `/diagnostics`, `diagnostic_msgs/DiagnosticArray` | The navigation status node mirrors it on every 10 Hz tick | 1 s (10 ticks), per entry name |
 | Battery | `/battery_status`, `std_msgs/Float32` percent | 1 s timer in `battery.py` | 3 s (3 periods) |
 | Goal status | `/ui/navigate_to_pose/status`, `action_msgs/GoalStatusArray` | On change (relayed from `/navigate_to_pose/_action/status`) | Not a freshness source |
