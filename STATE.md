@@ -299,3 +299,11 @@ failures and one error; the fixed helper passes all nine. No ROS, Docker,
 web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
+
+### Proposed operator status review (follow-up to #62)
+
+- The Map preview at `/?operatorStatus=1` renders the shared Reporting
+  view from #54. It uses the same freshness, readiness and software-stop
+  state labels as Reporting Mode. Both views accept NavigationStatus v1 and v2.
+- Operator UI rollout is pending owner review. The preview does not change
+  motion commands or subscribe directly to ROS.

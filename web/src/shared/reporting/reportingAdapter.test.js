@@ -248,8 +248,17 @@ describe("staleness", () => {
     expect(v.reason).toBe("Diagnostics are stale");
   });
 
+  it("accepts v2 navigation status and renders its protection reasons", () => {
+    const v = view(healthy(navStatus({ contract_version: 2, active_reasons: [6007, 6008] })));
+    expect(v.display).toBe(DISPLAY.READY);
+    expect(v.warnings).toEqual(expect.arrayContaining([
+      "A motion source is partly protected",
+      "Slowing for a nearby obstacle",
+    ]));
+  });
+
   it("invalid navigation status is UNKNOWN, not healthy", () => {
-    const v = view(healthy(navStatus({ contract_version: 2 })));
+    const v = view(healthy(navStatus({ contract_version: 99 })));
     expect(v.display).toBe(DISPLAY.UNKNOWN);
     expect(v.reason).toBe("Navigation status is invalid");
   });

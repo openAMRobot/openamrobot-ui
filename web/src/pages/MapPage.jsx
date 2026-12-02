@@ -11,6 +11,7 @@ import Joystick from "../components/Joystick";
 import RobotState from "../components/RobotState";
 import DockingControl from "../components/DockingControl";
 import NavStatus from "../components/NavStatus";
+import OperatorStatusPanel from "../components/OperatorStatusPanel";
 import LocalizationStatus from "../components/LocalizationStatus";
 import MapLayers from "../components/MapLayers";
 import SystemAlerts from "../components/SystemAlerts";
@@ -30,6 +31,7 @@ const INITIAL_POSE_COV = [
 ];
 
 const MapPage = () => {
+  const showOperatorStatus = new URLSearchParams(window.location.search).get("operatorStatus") === "1";
   const ros = useRos();
   const { config } = useRuntimeConfig();
   const mapRef = useRef(null);
@@ -458,6 +460,7 @@ const MapPage = () => {
 
       <div className="flex min-h-[calc(100vh-145px)] flex-col gap-2 py-2 sm:py-3">
         <SystemAlerts />
+        {showOperatorStatus ? <OperatorStatusPanel /> : null}
         <NavStatus onCancelGoal={cancelGoal} />
         <LocalizationStatus onSetPoseMode={() => activateMode("pose")} />
         <MapLayers />

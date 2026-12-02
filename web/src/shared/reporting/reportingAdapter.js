@@ -55,9 +55,9 @@ export const STALE_AFTER_MS = {
 // SOC", subject to commissioning. Accepted default (30 Oct 2026).
 export const BATTERY_LOW_PERCENT = 25;
 
-// NavigationStatus constants (openamr_nav_msgs, contract version 1).
+// V2 adds reason codes 6007 and 6008 without changing the fields read here.
+const NAV_CONTRACT_VERSIONS = new Set([1, 2]);
 const NAV = {
-  CONTRACT_VERSION: 1,
   HEALTH: { UNKNOWN: 0, OK: 1, DEGRADED: 2, FAULT: 3 },
   READY: 1,
   STACK: { UNKNOWN: 0, NOT_STARTED: 1, STARTING: 2, ACTIVE: 3, RESETTING: 4, FAILED: 5 },
@@ -164,7 +164,7 @@ const stampSeconds = (stamp) =>
 
 const validateNav = (msg) => {
   if (!msg || typeof msg !== "object") return "not a message";
-  if (Number(msg.contract_version) !== NAV.CONTRACT_VERSION) {
+  if (!NAV_CONTRACT_VERSIONS.has(Number(msg.contract_version))) {
     return `unsupported contract_version ${JSON.stringify(msg.contract_version)}`;
   }
   if (![0, 1, 2, 3].includes(msg.health)) return "health out of range";
