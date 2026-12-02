@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, ui/proposed-telemetry-fixture, ui/proposed-manipulation-fixture]
   pull_request:
 
 jobs:
