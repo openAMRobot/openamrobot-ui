@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+import tempfile
 
 
 BUILD_INFO = "build-info.json"
@@ -78,9 +79,21 @@ def write_build_info(folder, commit):
     files = inventory(folder, include_build_info=False)
     info = {"commit": commit, "content_sha256": payload_digest(files)}
     target = Path(folder) / BUILD_INFO
-    temporary = target.with_suffix(".tmp")
-    temporary.write_text(json.dumps(info, sort_keys=True) + "\n", encoding="utf-8")
-    temporary.replace(target)
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=target.parent.parent, delete=False
+    ) as handle:
+        temporary = Path(handle.name)
+        try:
+            json.dump(info, handle, sort_keys=True)
+            handle.write("\n")
+        except BaseException:
+            handle.close()
+            temporary.unlink(missing_ok=True)
+            raise
+    try:
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def verify_build_info(folder):
