@@ -16,6 +16,7 @@ topic filter only, not safety evidence.
 """
 import base64
 import importlib.util
+import ipaddress
 import json
 import os
 import random
@@ -28,6 +29,7 @@ import time
 
 from geometry_msgs.msg import Twist, TwistStamped
 import rclpy
+import pytest
 
 PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEW_UI_LAUNCH = os.path.join(PKG_DIR, 'launch', 'new_ui_launch.py')
@@ -47,8 +49,8 @@ def _free_port():
         return sock.getsockname()[1]
 
 
-def _params_file(port, globs):
-    lines = ['/**:', '  ros__parameters:', f'    port: {port}', '    address: "127.0.0.1"']
+def _params_file(port, globs, address):
+    lines = ['/**:', '  ros__parameters:', f'    port: {port}', f'    address: {json.dumps(address)}']
     lines += [f'    {name}: {json.dumps(value)}' for name, value in globs.items()]
     handle = tempfile.NamedTemporaryFile('w', suffix='.yaml', delete=False)
     handle.write('\n'.join(lines) + '\n')
@@ -118,7 +120,7 @@ def test_rosbridge_refuses_cmd_vel_and_forwards_ui_cmd_vel():
     launch = _launch_module()
     globs = launch._glob_params(launch.ROSBRIDGE_ALLOWLIST)
     port = _free_port()
-    params = _params_file(port, globs)
+    params = _params_file(port, globs, launch.DEFAULT_BRIDGE_ADDRESS)
     env = dict(os.environ)
     env['ROS_DOMAIN_ID'] = str(random.randint(100, 199))
     env['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'LOCALHOST'
@@ -169,3 +171,34 @@ def test_rosbridge_refuses_cmd_vel_and_forwards_ui_cmd_vel():
     assert received['/cmd_vel'] == 0, (
         f'rosbridge forwarded {received["/cmd_vel"]} /cmd_vel messages: '
         'the allowlist does not hold')
+
+
+def test_rosbridge_loopback_listener_refuses_non_loopback():
+    launch = _launch_module()
+    port = _free_port()
+    params = _params_file(port, launch._glob_params(launch.ROSBRIDGE_ALLOWLIST),
+                          launch.DEFAULT_BRIDGE_ADDRESS)
+    env = dict(os.environ, ROS_DOMAIN_ID=str(random.randint(100, 199)),
+               ROS_AUTOMATIC_DISCOVERY_RANGE='LOCALHOST')
+    with tempfile.TemporaryFile('w+') as log:
+        bridge = subprocess.Popen(
+            ['ros2', 'run', 'rosbridge_server', 'rosbridge_websocket',
+             '--ros-args', '--params-file', params],
+            env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            ws = _WebSocket(port)
+            ws.close()
+            addresses = socket.getaddrinfo(socket.gethostname(), port, socket.AF_INET)
+            non_loopback = {entry[4][0] for entry in addresses
+                            if not ipaddress.ip_address(entry[4][0]).is_loopback}
+            assert non_loopback, 'the test runner must have a non-loopback IPv4 address'
+            for address in sorted(non_loopback):
+                with pytest.raises(ConnectionRefusedError), socket.create_connection(
+                    (address, port), timeout=3.0
+                ):
+                    pass
+        finally:
+            _stop(bridge)
+            os.unlink(params)
+            log.seek(0)
+            print(log.read()[-3000:])
