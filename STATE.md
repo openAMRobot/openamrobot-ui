@@ -391,3 +391,7 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+## Proposed #70 gripper convention
+
+The UI constants and documentation mirror the corrected per-side MoveIt named states from upperbody #66. No UI command or telemetry consumer is added.
