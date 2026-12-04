@@ -391,3 +391,7 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+## #68 UI integration inventory (4 December 2026)
+
+Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
