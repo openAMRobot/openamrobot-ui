@@ -38,6 +38,19 @@ jobs:
         env:
           GENERATE_SOURCEMAP: "false"
 
+      - name: Test frontend payload comparison
+        run: python3 -m unittest discover -v -s ../scripts -p 'test_frontend_bundle.py'
+
+      - name: Retain the exact build for ROS packaging
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-build
+          overwrite: true
+          include-hidden-files: true
+          path: web/build/
+          if-no-files-found: error
+          retention-days: 14
+
   e2e:
     name: Route smoke test (Playwright, Demo Mode)
     runs-on: ubuntu-latest
@@ -74,7 +87,17 @@ jobs:
         env:
           CI: true
 
+      - name: Retain browser test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-test-evidence
+          path: web/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
   ros:
+    needs: web
     name: ROS build & tests
     runs-on: ubuntu-latest
     container: ros:jazzy
@@ -83,6 +106,20 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+
+      # Same workflow/checkout as the Web job; do not package a git-tracked bundle.
+      - name: Download the tested frontend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: frontend-build
+          path: web/build
+
+      - name: Stage and check the frontend payload
+        run: |
+          bash scripts/sync_frontend_to_ros.sh
+          python3 scripts/check_frontend_bundle.py --expected web/build \
+            --actual ros2/src/openamr_ui_package/openamr_ui_package/static/app \
+            --json frontend-evidence/staged.json
 
       # openamrobot_description comes from openamr-platform-sw and is not in
       # rosdistro; the tests that need it skip when it is absent.
@@ -95,11 +132,36 @@ jobs:
           rosdep install --from-paths ros2/src --ignore-src -y --rosdistro jazzy \
             --skip-keys "openamrobot_description ament_python"
 
-      - name: Build
-        working-directory: ros2
+      - name: Build and check the installed frontend
         run: |
           source /opt/ros/jazzy/setup.bash
-          colcon build
+          # Exercise cleanup of an asset left behind by an earlier install.
+          mkdir -p ros2/install/openamr_ui_package/share/openamr_ui_package/app/static/js
+          echo 'obsolete bundle' > ros2/install/openamr_ui_package/share/openamr_ui_package/app/static/js/issue59-old.js
+          bash scripts/build_ros.sh
+          python3 scripts/check_frontend_bundle.py --expected web/build \
+            --actual ros2/install/openamr_ui_package/share/openamr_ui_package/app \
+            --json frontend-evidence/installed.json
+
+      - name: Reject installed bundle drift and verify served bytes
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source ros2/install/setup.bash
+          python3 scripts/probe_frontend_bundle.py --expected web/build \
+            --actual ros2/install/openamr_ui_package/share/openamr_ui_package/app \
+            --json frontend-evidence/negative-controls.json
+          python3 scripts/check_served_frontend.py --expected web/build \
+            --json frontend-evidence/served.json
+
+      - name: Retain frontend comparison evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-bundle-evidence
+          overwrite: true
+          path: frontend-evidence/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Test
         working-directory: ros2
@@ -110,6 +172,16 @@ jobs:
           # openamr_ui_bringup has none.
           colcon test --packages-select openamr_ui_package openamr_ui_msgs
           colcon test-result --verbose
+
+      - name: Retain ROS JUnit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ros-junit-results
+          path: |
+            ros2/build/**/test_results/**/*.xml
+            ros2/build/**/pytest.xml
+          if-no-files-found: warn
 
       # The guard's own tests, so a broken counter cannot pass silently.
       - name: Test the zero-test guard
@@ -129,16 +201,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The point of this job is catching broken *local* links and missing
-      # assets (e.g. a renamed/deleted screenshot or a dead relative route) in
-      # the README and docs tree. External flakiness must not fail the build,
-      # so we skip loopback/private hosts, non-HTTP schemes, POST-only API
-      # endpoints, and the placeholder release URL, and accept rate-limit codes.
+      # Check local assets and external links. Keep bounded request retries,
+      # but keep persistent gateway errors (502/503/504) failing the job.
+      # 429 remains accepted for rate limiting; 404 remains a failure.
+      # Exclude loopback/private hosts, unsupported schemes, POST-only APIs
+      # and the placeholder release URL.
       - name: Check links
         uses: lycheeverse/lychee-action@v2
         with:
           args: >-
             --no-progress
+            --max-retries 5
+            --retry-wait-time 5
+            --timeout 30
             --exclude-loopback
             --include-mail=false
             --accept 200,206,429
