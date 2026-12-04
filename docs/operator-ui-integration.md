@@ -6,34 +6,38 @@ and no one should read this as a change to it.
 
 ---
 
-## 1. What the UI work actually is today
+## 1. UI inventory as of 4 December 2026
 
-Everything below is open and **draft**. `main` currently carries the command path (#50, merged
-2026-11-22) and CI (#48); the rest of the UI work sits in eighteen draft PRs on `openamrobot-ui`.
+Snapshot against UI main `632d2725`. The date applies to every row below.
 
-| Stack | PRs | Base |
+| Stack or area | PRs | State on 4 December |
 |---|---|---|
-| **Command path** | #50 *(merged)* | `main` |
-| **No UI-launched navigation** | #40 → #52 | #40 → `main` |
-| **Maps / data directory** | #47 → #53 | #47 → `main` |
-| **Reporting mode** | #54 → #61 | #54 → `main` |
-| **Twin operator view** | #62 | on #50; ships with platform-sw #90 or not at all |
-| **Restricted bridge (contract)** | #64 + issue #63 | proposal, awaiting the software lead |
-| **Upper body (read-only)** | #55 | `main` |
-| **Independent** | #41 #42 #43 #44 #45 #46 #49 #51 #58 | `main` |
-| **Integration candidate** | #56 *do not merge* | merges #40–#55 heads; a test artifact, not a merge plan |
+| Command path and CI | #50, #48 | Merged into main |
+| No UI-launched navigation | #40, #52 | Open drafts, foundation before cleanup |
+| Maps and data directory | #47, #53 | Open drafts, base before shared volume |
+| Reporting Mode | #54, #61 | Open drafts, align the base before updating the fork follow-up |
+| Restricted bridge | #64, issue #63 | #63 accepted by the software lead, #64 merged with the allowlist and completeness guard |
+| Twin and runtime follow-ups | #80, #81, #82 | Open drafts for twin launch, runtime bundle verification, and shared status preview |
+| Original twin stack and integration candidate | #62, #56 | Closed. #80/#81/#82 supersede #62. #56 was a test artifact |
+| Upper Body models and camera | #55, #72 | #55 is an open draft for model resources and visualization. #72's camera-only work is merged |
+| Upper Body page | #86 (RC2-U05a) | Open, non-draft, CI green. The Monitor and Operate tabs show UNKNOWN until inputs are approved |
+| Upper Body fixtures and gripper | #76, #77, #83 | Open drafts. #77 stacks on #76. #83 proposes the gripper convention |
+| Production bridge binding | #84 (issue #71) | Open draft. Default decision remains with the software lead |
+| CI maintenance | #78, #85, #87 | #78 and #85 are drafts. #87 is open with passing CI |
+| Independent proposals | #41 #42 #43 #44 #45 #46 #49 #51 #58 | Open drafts |
 
-Message/interface side, none merged: openamrobot-interfaces #38 (I8 `openamr_base_msgs`),
-#31 (whole-robot status and stop scope, docs only), #42 (C9 radians), #36 (A3/I1 manipulation),
-#28 (SiteConfigStatus). Docs #102 (rc.1 Digital Twin) and manifest #23 (rc.1 pins + supported
-Digital Twin profile) are the reference points for the twin side.
+Interfaces #38 (I8), #31 (status and stop scope), #42 (C9 units), and #36 (A3/I1 manipulation)
+remain open drafts. Interfaces #28 (SiteConfigStatus) is open. Docs #102 and manifest #23 are the
+published rc.1 Digital Twin installation references.
 
-**The honest summary:** the work is not fragmented because people wrote different things. It is
-fragmented because eighteen drafts were written against `main` *before* the two contracts they depend
-on — the restricted bridge and the canonical interfaces — were decided. Sequencing is what is missing,
-not code.
+The original eighteen drafts were written before the bridge and canonical interface decisions were
+settled. Bridge policy is now on main. Interface acceptance and versioning still precede consumers.
 
----
+**Main link check.** The checked main run reported GitHub HTTP 503 responses. #87 proposes passing
+the workflow token to lychee and has green CI. Its change has yet to land on main. Keep the existing
+link acceptance policy and confirm a passing main run after merge.
+[Main run](https://github.com/openAMRobot/openamrobot-ui/actions/runs/46647806215) ?
+[#87 run](https://github.com/openAMRobot/openamrobot-ui/actions/runs/47396412126)
 
 ## 2. Alex's constraints, restated as tests
 
@@ -49,28 +53,15 @@ not code.
 
 ---
 
-## 3. Dependency graph
+## 3. Dependencies
 
-```
-main
- ├─ #50 merged ────── /ui/cmd_vel + /safety/stop_lock
- │     ├─ #62 twin operator view ── requires platform-sw #90 (stop chain) to merge first
- │     └─ #64 allowlist ══ issue #63 ══ needs software-lead accept/reject
- ├─ #40 → #52      no UI-launched navigation
- ├─ #47 → #53      maps on a mountable volume
- ├─ #54 → #61      reporting mode
- ├─ #55            upper-body read-only view
- └─ #41 #42 #43 #44 #45 #46 #49 #51 #58   independent
-
-interfaces: #38 (I8 msgs) ─┬─ #31 (status/stop scope)
-                           ├─ #42 (C9 radians)
-                           └─ #36 (manipulation)   #28 (site config)
-```
-
-Anything that consumes I8 or the allowlist cannot be *adopted* before those are accepted — it can be
-reviewed, adapted, and kept draft.
-
----
+- Merged #50 and accepted #63/#64 provide the command path and bridge policy.
+- Merged platform-sw #90 provides the platform basis for #80. #81 and #82 cover separate follow-ups.
+- #40 precedes #52, #47 precedes #53, and the Reporting base precedes its consumers.
+- #55 supplies model resources for the #86 page. #76 and #77 establish fixture behavior while their
+  production inputs await approval.
+- Canonical interfaces and accepted scope precede a published version, which precedes consumer
+  bindings. Keep the fallback display while a producer or contract is unavailable.
 
 ## 4. The six areas, in the order they must settle
 
@@ -79,24 +70,25 @@ reviewed, adapted, and kept draft.
 **Then:** publish a version. The UI codes against a version, not against a branch.
 **Gate:** `openamrobot-ui` contains zero message definitions and its CI proves it.
 
-**Already broken by a merged change:** the gripper change announced in `software-ai` (upperbody-sw #66)
-flipped the meaning of open/closed — *"+0.7854 rad on the left and -0.7854 rad on the right"*, joint
-positions and physical motion unchanged, only the label semantics — and named the UI as an owner that
-must fix its use of gripper names or values. Any UI control, status field or Blockly action that says
-"open"/"closed" is now wrong until updated.
+Upperbody #66 corrected the gripper named states. UI #83 proposes a shared mapping and tests it
+against the upstream SRDF. Future consumers use semantic names and keep raw positions as telemetry.
 
 ### 4.2 Restricted ROS bridge
-**Decision:** the software lead accepts or rejects #63. Until then no consumer may rely on the allowlist.
-**Then:** land #64 against `main` (it was drafted into #50, which has merged, so it needs a rebase), and
-re-run the live-revert evidence already on branch `evidence/allowlist-live-revert-2026-11-22`.
-**Gate:** with the allowlist on, a websocket client publishing `/cmd_vel` is refused, and the robot still
-moves through `/ui/cmd_vel` → twist_mux → stop gate → velocity_smoother → collision_monitor.
+
+**Decision recorded:** #63 was accepted and #64 merged the allowlist and completeness guard.
+**Gate:** classify every new browser endpoint and keep the guard and tests current. #80 extends
+the guard to the narrower twin policy. Production network exposure is tracked separately in #71.
 
 ### 4.3 Robot status
 **Decision:** status panel scope — base only, or base + arm + lift (#31 covers the whole robot).
 **Then:** the panel reads approved topics only; it publishes nothing.
 **Gate:** panel shows disconnected / stale / live distinctly; no status value is invented when a topic is
 missing.
+
+**RC2-U04:** Reuse `web/src/shared/reporting/reportingAdapter.js` from #54, including
+`STALE_AFTER_MS`, `reduceReporting` and `deriveReport`. Whichever Reporting base lands carries
+the adapter forward. Earlier consumers such as #86 should consume it, with UNKNOWN while an
+input is unavailable.
 
 **SIL caveat that affects what the panel may claim:** the DART finding in `software-ai` — odometry
 reporting 0.98 m while the true position moved 0.006 m, lift joint staying at 0.0 — means odom-only
@@ -111,13 +103,12 @@ started independently and the UI only commands it.
 
 ### 4.5 Stop behaviour
 **Already on `main`:** Stop (software) → `/safety/stop_lock` (#50).
-**Blocks:** the twin's stop path lives in platform-sw #90 and is unmerged, so #62's twin results are
-evidence on an unmerged path — not rc.1 content, and not adoptable until #90 lands.
-**Gate:** stop is reachable from every screen (status bar, map, Blockly), one publisher, and the twin
-reproduces it after #90 is merged.
+**Twin evidence:** platform-sw #90 is merged. #80 passed the headless simulation on its pinned
+merged platform revision. Candidate checks still need candidate-specific evidence.
+**Gate:** Stop remains reachable from every screen, and the twin reproduces the workflow.
 
 ### 4.6 Digital Twin profile
-**Exists as:** `twin.launch.py` with `stack:=platform|build1|none` (#62), docs #102, manifest pin (#23).
+**Exists as:** `twin.launch.py` with `stack:=platform|build1|none` (#80), docs #102, manifest pin (#23).
 **Decision:** confirm the twin profile is the demo vehicle for the operator UI.
 **Gate:** from a clean checkout, `twin.launch.py` reaches a working room in the documented number of
 steps, and the manifest pins exactly that profile.
@@ -126,32 +117,29 @@ steps, and the manifest pins exactly that profile.
 
 ## 5. Sequence
 
-**S0 — decisions (before RC.1 is published).** No code merges that touch the command path or the
-manifest. Deliver: #63 accept/reject, I8/C9/status scope accepted, twin profile confirmed, Mohamed's
-adopt/adapt/reject on the draft batch. This is the only stage that needs other people; everything after
-it is work.
+**S0: decisions.** #63 is accepted. Settle the remaining interface scope and publish versions before
+production bindings.
 
-**S1 — foundation.** Rebase and land #64 on `main`; land #40→#52, #47→#53, #41, #42, #43, #44, #45, #46,
-#49, #51, #55, #58 in dependency order. Each is small and already reviewed as a unit; #56 stops being
-needed once they are on `main`, and should be closed rather than merged.
+**S1: foundation.** #64 is merged. Review the #87 link-check fix and confirm a green run on main.
+Continue with #40 to #52, #47 to #53, and the independent changes in dependency order. #56 is closed.
 
-**S2 — twin.** Merge platform-sw #90, then rebase #62 and re-run its evidence on merged heads.
+**S2: twin.** Platform-sw #90 is merged. Review #80 on the evidence from the merged pin.
 
-**S3 — operator view.** #62 without the twin-only caveat: status panel, nav commands, stop, all through
-approved paths.
+**S3: operator view.** Review #82 against the shared Reporting adapter. Review #81 separately for
+installed bundle status.
 
-**S4 — reporting and upper body.** #61 on #54; #55 stays read-only.
+**S4: reporting and Upper Body.** Select the Reporting base and reuse its freshness adapter in
+consumers. #55 supplies read-only model resources. #86 supplies the page. Bind #76 and #77 only
+after the relevant contracts are accepted. Keep read-only cards and Operate unavailable if the
+RC.2 contract cutoff is missed.
 
-**S5 — consolidation.** One launch profile, one web app, manifest updated, `docs/integration-sequence.md`
-(this file) updated to say what actually shipped.
-
----
+**S5: consolidation.** Confirm one web app, the selected launch profile and the pinned manifest.
+Refresh this inventory when the merge queue changes.
 
 ## 6. Decisions needed
 
 | Decision | Owner | Blocks |
 |---|---|---|
-| Accept/reject #63 (allowlist) | software lead | #64, and every claim about a restricted bridge |
 | Accept I8 (#38), C9 (#42), status/stop scope (#31) | interfaces + software lead | UI status panel, any UI consuming base messages |
 | Adopt/adapt/reject on the draft batch | Mohamed (code owner, #27) | S1 |
 | Confirm UI is RC.2 and the twin profile is the demo vehicle | Alex | S2–S4 framing |
@@ -160,9 +148,8 @@ approved paths.
 
 - **The four-publisher problem returns.** It was fixed in #50; any new screen that publishes motion
   re-opens finding 6 on #90. One publisher per topic, tested, not reviewed by eye.
-- **`#56` mistaken for a merge plan.** It is a test artifact that proves the drafts combine; merging it
-  would land eighteen changes with one approval.
-- **Twin evidence on an unmerged stop path.** #62's results are only evidence once #90 is merged.
+- **Integration batch mistaken for a merge plan.** #56 is closed. Review and land changes individually.
+- **Twin evidence carried between revisions.** Use #80's pinned run within its recorded scope.
 - **A stale browser tab.** Allowlisting helps only if `/cmd_vel` is not publishable at all; a tab that
   survived a reload must not be able to drive.
 - **Interface drift.** Eighteen drafts written before I8 landed will contain hand-rolled status fields —
@@ -178,23 +165,11 @@ Order as above: #64/#63 first, then the four stacks, #62 last (after platform-sw
 That settles the three things that were open: the batch does not merge as one; the bridge contract is
 decided before any consumer moves; the twin view stays off the critical path.
 
-## 9. S1 prep — what must be true before each is ready
+## 9. Merge queue preparation
 
-`main` has moved **2–4 commits** since every one of these branches was cut, so each needs a rebase and a
-fresh CI run before it can be called ready. This is queue work, not judgement.
-
-| PR | Branch | Behind `main` | Files | Prep |
-|---|---|---|---|---|
-| #64 | `proposal/rosbridge-allowlist` | 2 | 5 | Rebase onto `main` (its parent #50 merged); ready only after #63 is accepted |
-| #40 | `ui/no-ui-nav-launch` | 4 | 8 | First of the nav stack |
-| #52 | `ui/remove-nav-launches` | 4 | 26 | After #40; deletes launches — highest conflict risk in the batch |
-| #47 | `ui/persistent-maps-routes` | 4 | 8 | First of the maps stack |
-| #53 | `ui/shared-maps-volume` | 4 | 9 | After #47 |
-| #54 | `ui/reporting-mode` | 2 | 27 | Largest of the reporting stack |
-| #61 | `reporting-mode-followup` | — | 27 | **Fork branch** (`parthkeshari/openamrobot-ui`): cannot be rebased from the org repo — Parth has to update it after #54 lands, or it is recreated on an org branch |
-| #55 | `ui/upper-body-view` | 4 | 18 | Read-only; can go any time after the interfaces are settled |
-| #62 | `ui/twin-operator-view` | 3 | 78 | Last; rebase after #90 (merged) and re-run the twin evidence |
-| independents | #41 #42 #43 #44 #45 #46 #49 #51 #58 | 2–4 | 3–15 | Any order, but each still needs the rebase + CI |
+Use the dated inventory in section 1. Verify each draft's actual base and current-head CI before
+adoption. The maps and navigation stacks retain their dependency order. #61 is on a fork and its
+author needs to update it after the Reporting base is selected. Review the twin work in #80.
 
 ## 9a. Rebasing rule: `STATE.md` is append-only
 
@@ -220,11 +195,8 @@ silent.
 A branch whose `STATE.md` is byte-identical to the target's after a rebase should be treated as
 suspicious: either it never added a section, or the rebase dropped one.
 
-## 10. What I will do next
+## 10. Next steps
 
-1. ~~Open this as a PR~~ — done: #68.
-2. ~~Ask Mohamed for adopt/adapt/reject per PR~~ — agreed 26 Nov, order accepted, start Monday 30 Nov.
-3. Rebase the stack in the agreed order so every PR arrives conflict-free and CI-green; #64 first, #62
-   last. #61 needs Parth to update the fork branch after #54 lands.
-4. Twin work is no longer parked — platform-sw #90 merged — but #62's evidence must be re-run on merged
-   heads before it is presented as anything.
+1. Confirm the refreshed sequencing proposal with the release and UI owners.
+2. Resolve the main link check through #87 and verify it after merge.
+3. Review the queued changes in dependency order and carry the shared adapter into Upper Body.
