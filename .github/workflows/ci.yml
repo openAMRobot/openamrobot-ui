@@ -208,6 +208,11 @@ jobs:
       # and the placeholder release URL.
       - name: Check links
         uses: lycheeverse/lychee-action@v2
+        # Authenticated github.com requests. Unauthenticated ones get 503 from GitHub's
+        # own rate limiting, which failed this job twice on links that are fine - the
+        # strict --accept list is correct and should stay strict.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: >-
             --no-progress
