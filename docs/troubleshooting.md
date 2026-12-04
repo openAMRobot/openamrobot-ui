@@ -12,7 +12,7 @@ browser connection does not prove that robot topics are fresh.
 | Symptom | First check |
 | --- | --- |
 | Page does not open | UI process and port `5050` |
-| Page opens, connection is red | Rosbridge process, configured host, firewall, and port `9090` |
+| Page opens, connection is red | Rosbridge loopback bind, browser host, and port `9090` |
 | Connection is green, map/pose is frozen | Health page topic freshness; do not drive |
 | Map alone is blank | `/map`, `/ui/map`, and `map_volatile_relay` |
 | Camera alone is blank | Selected image topic and optional port `8080` service |
@@ -45,7 +45,13 @@ Confirm rosbridge:
 ros2 node list | grep rosbridge
 ```
 
-Check that the browser can reach the configured UI computer on port `9090`.
+Rosbridge defaults to `127.0.0.1:9090`. The browser normally uses the page's
+host name for rosbridge. Opening the dashboard via the robot's network IP can
+therefore leave the connection red, even on the robot itself. Open the
+dashboard through [an SSH tunnel](rosbridge-remote-access.md), or explicitly
+set `bridge_address` to an approved trusted interface. Docker uses
+`OPENAMR_BRIDGE_ADDRESS` for the same override. Once the bind and browser host
+agree, check connectivity to port `9090`.
 For the frontend development server, verify `ROSBRIDGE_SERVER_IP` in
 `web/src/shared/constants/index.js`.
 

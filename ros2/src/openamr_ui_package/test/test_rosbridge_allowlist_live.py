@@ -16,7 +16,6 @@ topic filter only, not safety evidence.
 """
 import base64
 import importlib.util
-import ipaddress
 import json
 import os
 import random
@@ -174,6 +173,13 @@ def test_rosbridge_refuses_cmd_vel_and_forwards_ui_cmd_vel():
 
 
 def test_rosbridge_loopback_listener_refuses_non_loopback():
+    interfaces = json.loads(subprocess.check_output(
+        ['ip', '-j', '-4', 'addr', 'show', 'scope', 'global'], text=True
+    ))
+    non_loopback = {address['local'] for interface in interfaces
+                    for address in interface.get('addr_info', [])}
+    if not non_loopback:
+        pytest.skip('ui #71: blocked without a global IPv4 interface')
     launch = _launch_module()
     port = _free_port()
     params = _params_file(port, launch._glob_params(launch.ROSBRIDGE_ALLOWLIST),
@@ -188,10 +194,6 @@ def test_rosbridge_loopback_listener_refuses_non_loopback():
         try:
             ws = _WebSocket(port)
             ws.close()
-            addresses = socket.getaddrinfo(socket.gethostname(), port, socket.AF_INET)
-            non_loopback = {entry[4][0] for entry in addresses
-                            if not ipaddress.ip_address(entry[4][0]).is_loopback}
-            assert non_loopback, 'the test runner must have a non-loopback IPv4 address'
             for address in sorted(non_loopback):
                 with pytest.raises(ConnectionRefusedError), socket.create_connection(
                     (address, port), timeout=3.0

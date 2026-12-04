@@ -395,3 +395,5 @@ head checks are required; intermediate merge results are not acceptance.
 ## Proposed #71 loopback bridge
 
 The standard UI launch defaults to a loopback rosbridge listener. Remote operators can use an SSH tunnel. The bridge allowlist and service behavior are unchanged.
+
+The #84 review follow-up checks global IPv4 interface addresses and forwards the explicit bind through the bringup wrapper and Docker entrypoint. The proposed default remains pending software-lead decision.
