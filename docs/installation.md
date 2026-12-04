@@ -126,11 +126,20 @@ If Docker Desktop host networking is unavailable, replace host networking
 with:
 
 ```yaml
+environment:
+  OPENAMR_BRIDGE_ADDRESS: "0.0.0.0"
 ports:
-  - "5050:5050"
-  - "9090:9090"
-  - "8080:8080"
+  - "127.0.0.1:5050:5050"
+  - "127.0.0.1:9090:9090"
+  - "127.0.0.1:8080:8080"
 ```
+
+Merge the environment entry into the existing Compose service settings.
+The loopback default inside the container cannot receive traffic through a
+published port. This override makes the bridge reachable through the port
+published on the Docker host's loopback interface. Open the dashboard on the
+host or use [the SSH tunnel](rosbridge-remote-access.md) from another machine.
+Only widen the host-side bind as a deliberate trusted-network deployment.
 
 Explicit port mappings can expose the browser services, but ROS 2 discovery
 between the container and an external robot may still require platform-specific

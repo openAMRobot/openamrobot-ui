@@ -394,3 +394,18 @@ def test_introspection_does_not_grant_unlisted_topic_access():
     assert not _allowed('/unlisted_topic', bridge['topics_pub_glob'])
     assert not _allowed('/unlisted_topic', bridge['topics_sub_glob'])
     assert rosapi['params_glob'] == []
+
+
+def test_bridge_address_is_loopback_unless_overridden():
+    tree = ast.parse(_read(NEW_UI_LAUNCH))
+    assert _module_constant(tree, 'DEFAULT_BRIDGE_ADDRESS') == '127.0.0.1'
+    declaration = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and getattr(node.func, 'id', None) == 'DeclareLaunchArgument'
+        and node.args and getattr(node.args[0], 'value', None) == 'bridge_address'
+    )
+    default = next(kw.value for kw in declaration.keywords if kw.arg == 'default_value')
+    assert ast.unparse(default) == 'DEFAULT_BRIDGE_ADDRESS'
+    params = _node_parameters(tree, 'rosbridge_websocket')
+    assert ast.unparse(params.elts[-1]) == "{'address': LaunchConfiguration('bridge_address')}"

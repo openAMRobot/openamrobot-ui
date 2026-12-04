@@ -24,4 +24,8 @@ fi
 set +u
 source "${REPO_ROOT}/ros2/install/setup.bash"
 set -u
-exec ros2 launch openamr_ui_bringup ui.launch.py
+launch_args=()
+if [ -n "${OPENAMR_BRIDGE_ADDRESS:-}" ]; then
+  launch_args+=("bridge_address:=${OPENAMR_BRIDGE_ADDRESS}")
+fi
+exec ros2 launch openamr_ui_bringup ui.launch.py "${launch_args[@]}"
