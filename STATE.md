@@ -395,3 +395,5 @@ head checks are required; intermediate merge results are not acceptance.
 ## Proposed #70 gripper convention
 
 The UI constants and documentation mirror the corrected per-side MoveIt named states from upperbody #66. No UI command or telemetry consumer is added.
+
+The convention guide cross-links the simulator proposal in upperbody #152 and records the tolerance requirement for future measured-state consumers.
