@@ -267,10 +267,28 @@ For the communication and topic model, read
 
 ## Security and access
 
+The proposed rosbridge allowlist (#63/#64) filters publishing, subscribing and
+service calls separately. A stale client cannot publish `/cmd_vel` or any
+`cmd_vel_*` input; manual drive enters only on `/ui/cmd_vel`. `/rosapi/*`
+introspection remains callable (including the topic graph); it does not grant
+permission to subscribe to every discovered topic. Direct subscriptions still
+use `topics_sub_glob`. Parameter access through rosapi is denied by its empty
+`params_glob`. This filter provides no authentication or safety acceptance.
+
+Dock/undock status, sensor status and the three explicit camera topics remain
+subscribable. The Camera panel itself streams MJPEG through web_video_server
+HTTP, separately from rosbridge; this topic filter does not secure that HTTP
+endpoint. The unused `SET_POINT` constant grants no publish permission; tests
+fail if it gains a caller before its policy is reviewed.
+
+
 Only unauthenticated `AUTH_MODE=open` is implemented today. Anyone who can
 reach the configured UI and rosbridge ports can potentially view data and
 command the robot.
 
+- rosbridge accepts only the topics, services and parameters this UI uses
+  (`ROSBRIDGE_ALLOWLIST` in `new_ui_launch.py`); `/cmd_vel` is never
+  publishable from a browser. This limits a client, it does not authenticate one.
 - Keep the dashboard on a trusted local network.
 - Don't expose ports `5050`, `9090`, or `8080` directly to the internet.
 - Use firewall rules or an authenticated reverse proxy when network isolation
@@ -525,3 +543,38 @@ Original OpenAMRobot software and firmware are licensed under MIT, documentation
 Accepted external contributions require DCO sign-off and a recorded Individual or Corporate contributor agreement ([process](https://github.com/openAMRobot/.github/blob/main/CLA.md)). Under version 2.0 contributors keep ownership and license Botshare LTD; contributions accepted under version 1.1 were assigned. Contributor attribution and legally non-waivable authorship or moral rights remain recognized.
 
 See the organization [IP Policy](https://github.com/openAMRobot/.github/blob/main/IP_POLICY.md), [Contribution Guide](https://github.com/openAMRobot/.github/blob/main/CONTRIBUTING.md), and [Contributor Agreement Process](https://github.com/openAMRobot/.github/blob/main/CLA.md).
+
+## Frontend bundle integrity (#59)
+
+Before launching an updated checkout, all three steps are mandatory:
+
+```bash
+bash scripts/build_frontend.sh
+bash scripts/sync_frontend_to_ros.sh
+bash scripts/build_ros.sh
+```
+
+Generated `static/app/` output is no longer tracked in Git. Its README is a
+scaffold, not a usable UI. Sync must follow a fresh frontend build; the ROS
+build wrapper refuses missing or different staged assets before installation
+and compares the installed bundle afterward. It also cleans obsolete installed
+assets using the existing isolated-install path.
+
+To check an existing isolated install explicitly:
+
+```bash
+python3 scripts/check_frontend_bundle.py --expected web/build \
+  --actual ros2/install/openamr_ui_package/share/openamr_ui_package/app
+```
+
+CI builds `web/` once, transports that exact workflow artifact to ROS, compares
+all staged and installed filenames/bytes, rejects stale/missing/extra assets,
+and checks every expected asset through the installed Flask test client.
+Reports are retained in `frontend-bundle-evidence`. Only the root package
+README scaffold is excluded; CSS, images and ROS JavaScript are checked too.
+Installed file/directory symlinks are supported; broken links and cycles fail.
+
+This verifies the CI/canonical build pipeline. It does not identify an already
+running old deployment, make direct `colcon build` a substitute for the steps
+above, or prove robot behavior. The proposed runtime build-info endpoint remains
+separate in #62. No ROS endpoint or command behavior is changed here.
