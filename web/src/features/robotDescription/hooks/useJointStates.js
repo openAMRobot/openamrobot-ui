@@ -20,16 +20,35 @@ import { AppConfig } from "../../../shared/constants";
 export default function useJointStates({ mode, ros, jointNames }) {
   const [values, setValues] = useState({});
   const [liveConnected, setLiveConnected] = useState(false);
+  // Wall-clock of the last message actually received in live mode. Null means
+  // nothing has arrived yet - which is different from "arrived and is zero".
+  const [lastUpdateAt, setLastUpdateAt] = useState(null);
   const topicRef = useRef(null);
+  // Expected joint names for the subscription callback. A ref so that a new
+  // jointNames array does not tear down and reopen the subscription.
+  const jointNamesRef = useRef(jointNames);
 
   useEffect(() => {
     setValues((prev) => {
+      // Description mode drives the sliders, so a joint with no value needs a
+      // starting position and zero is the honest one there.
+      //
+      // Live mode does NOT seed: a joint nobody has reported must stay absent so
+      // a consumer can tell "0.000 rad" from "no data". Seeding zeros here is what
+      // made a 3D pose look real while the status cards said UNKNOWN (RC2-U05a
+      // review). Any previous values are also dropped when the joint set changes,
+      // because they belong to the old robot description.
+      if (mode === "live") return {};
       const next = {};
       jointNames.forEach((name) => {
-        next[name] = name in prev ? prev[name] : 0;
+        next[name] = 0;
       });
       return next;
     });
+  }, [jointNames, mode]);
+
+  useEffect(() => {
+    jointNamesRef.current = jointNames;
   }, [jointNames]);
 
   useEffect(() => {
@@ -47,12 +66,18 @@ export default function useJointStates({ mode, ros, jointNames }) {
 
     topic.subscribe((msg) => {
       setLiveConnected(true);
+      setLastUpdateAt(Date.now());
       const names = msg.name || [];
       const positions = msg.position || [];
+      // Only joints the model actually has are kept, but "the model has it" is
+      // asked of jointNames, not of the values already collected: in live mode the
+      // values start empty, so an "already present" test would reject every first
+      // sample. Anything else the message carries is ignored rather than shown.
+      const known = new Set(jointNamesRef.current);
       setValues((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
-          if (name in next && typeof positions[index] === "number") {
+          if (known.has(name) && typeof positions[index] === "number") {
             next[name] = positions[index];
           }
         });
@@ -64,6 +89,10 @@ export default function useJointStates({ mode, ros, jointNames }) {
       topic.unsubscribe();
       topicRef.current = null;
       setLiveConnected(false);
+      // Drop the values on teardown: keeping them across a reconnect is how a
+      // panel shows a pose from before the outage as if it were current.
+      setValues({});
+      setLastUpdateAt(null);
     };
   }, [mode, ros]);
 
@@ -86,5 +115,5 @@ export default function useJointStates({ mode, ros, jointNames }) {
     });
   }, [mode]);
 
-  return { values, setJointValue, resetJoints, liveConnected };
+  return { values, setJointValue, resetJoints, liveConnected, lastUpdateAt };
 }
