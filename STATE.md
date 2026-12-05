@@ -391,3 +391,7 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+## ROS CI apt retrieval retries (4 December 2026)
+
+The ROS dependency install raises apt's default of 3 retries to 5 in the CI container. Both apt-get update and the apt commands invoked by rosdep use the setting. Dependency versions and CI failure behavior after retries are unchanged.
