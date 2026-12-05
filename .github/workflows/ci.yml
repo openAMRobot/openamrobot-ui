@@ -6,6 +6,16 @@ on:
   pull_request:
 
 jobs:
+  conflict-markers:
+    name: Tracked text conflict markers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test conflict-marker rejection
+        run: python3 -m unittest discover -v -s scripts -p 'test_conflict_markers.py'
+      - name: Reject conflict markers in tracked text
+        run: python3 scripts/check_conflict_markers.py
+
   web:
     name: Web build & tests
     runs-on: ubuntu-latest
