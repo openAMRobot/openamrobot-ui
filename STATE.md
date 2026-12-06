@@ -406,3 +406,7 @@ required independently of CI.
 ## ROS CI apt retrieval retries (4 December 2026)
 
 The ROS dependency install raises apt's default of 3 retries to 5 in the CI container. Both apt-get update and the apt commands invoked by rosdep use the setting. Dependency versions and CI failure behavior after retries are unchanged.
+
+## README contributor box (7 December 2026)
+
+Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
