@@ -392,6 +392,17 @@ markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
 
+## #75 tracked-text conflict-marker guard (1 December 2026)
+
+Adds an independent CI job scanning all tracked text for line-start opening
+and closing conflict markers using Git's binary detection. The CLI fails on
+matches and Git errors. Disposable-repository regression tests exercise both
+markers, CRLF/path diagnostics, unstaged tracked edits, inline examples,
+binary/untracked exclusions and command errors. No product, ROS interface,
+dependency or robot-control behavior changes. Closes the repository guard
+follow-up to the #74 process incident; fail-fast mutation sequencing remains
+required independently of CI.
+
 ## Proposed #70 gripper convention
 
 The UI constants and documentation mirror the corrected per-side MoveIt named states from upperbody #66. No UI command or telemetry consumer is added.
