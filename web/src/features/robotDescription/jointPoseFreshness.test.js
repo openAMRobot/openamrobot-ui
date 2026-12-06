@@ -1,4 +1,17 @@
-import { JOINT_STALE_AFTER_MS, POSE_LIVE, POSE_STALE, POSE_UNKNOWN, jointPoseState, poseLabel } from "./jointPoseFreshness";
+import React from "react";
+import { act, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+
+import {
+  JOINT_STALE_AFTER_MS,
+  POSE_LIVE,
+  POSE_PARTIAL,
+  POSE_STALE,
+  POSE_UNKNOWN,
+  jointPoseState,
+  poseLabel,
+  useFreshnessNow,
+} from "./jointPoseFreshness";
 
 const NOW = 1_700_000_000_000;
 
@@ -33,7 +46,7 @@ describe("jointPoseState", () => {
     expect(state.applicable).toEqual({});
   });
 
-  it("applies a partial sample but names what is missing", () => {
+  it("reports a partial sample as partial, not live", () => {
     const state = jointPoseState({
       values: { left_arm_joint_1: 0.4 },
       liveConnected: true,
@@ -42,9 +55,12 @@ describe("jointPoseState", () => {
       now: NOW,
     });
 
-    expect(state.status).toBe(POSE_LIVE);
+    // Not "live": part of the model has no current value, and calling that live
+    // is the same lie in a smaller font.
+    expect(state.status).toBe(POSE_PARTIAL);
     expect(state.applicable).toEqual({ left_arm_joint_1: 0.4 });
     expect(state.missing).toEqual(["right_arm_joint_1"]);
+    expect(poseLabel(state)).toContain("1 joint unreported");
     // The missing joint is absent, not zero.
     expect(state.applicable).not.toHaveProperty("right_arm_joint_1");
   });
@@ -73,5 +89,39 @@ describe("jointPoseState", () => {
     });
 
     expect(state.status).toBe(POSE_LIVE);
+  });
+
+  it("goes stale on its own after the last message, with no new message to trigger it", () => {
+    // The blocker from the RC2-U05a review: freshness was only evaluated when a
+    // message arrived, so a stream that stopped left "Pose live" on screen forever.
+    jest.useFakeTimers();
+    const T0 = 1_800_000_000_000;
+    jest.setSystemTime(T0);
+
+    const lastUpdateAt = T0;
+    const values = { left_arm_joint_1: 0.4 };
+
+    const Probe = () => {
+      const now = useFreshnessNow(400);
+      const state = jointPoseState({
+        values,
+        liveConnected: true,
+        lastUpdateAt,
+        expected: ["left_arm_joint_1"],
+        now,
+      });
+      return <span data-testid="badge">{poseLabel(state)}</span>;
+    };
+
+    render(<Probe />);
+    expect(screen.getByTestId("badge")).toHaveTextContent("Pose live");
+
+    // Advance past the threshold with no message; only the ticker can notice.
+    act(() => {
+      jest.advanceTimersByTime(JOINT_STALE_AFTER_MS + 500);
+    });
+
+    expect(screen.getByTestId("badge")).toHaveTextContent("Pose stale");
+    jest.useRealTimers();
   });
 });

@@ -39,9 +39,11 @@ export default function useJointStates({ mode, ros, jointNames }) {
       // review). Any previous values are also dropped when the joint set changes,
       // because they belong to the old robot description.
       if (mode === "live") return {};
+      // Keep a value the operator already set for a joint that still exists; only
+      // genuinely new joints start at zero, so a re-render cannot reset sliders.
       const next = {};
       jointNames.forEach((name) => {
-        next[name] = 0;
+        next[name] = name in prev ? prev[name] : 0;
       });
       return next;
     });

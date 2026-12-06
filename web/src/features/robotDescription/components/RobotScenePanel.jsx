@@ -1,8 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { useRos } from "../../../app/App";
 import { EmptyState, LoadingSkeleton, StatusBadge } from "../../../shared/ui/Dashboard";
-import { jointPoseState, poseLabel, POSE_LIVE } from "../jointPoseFreshness";
+import {
+  jointPoseState,
+  poseIsCurrent,
+  poseLabel,
+  useFreshnessNow,
+} from "../jointPoseFreshness";
 import { fetchRobotDescriptionManifest } from "../api/robotDescriptionApi";
 import useJointStates from "../hooks/useJointStates";
 import usePlanPath from "../hooks/usePlanPath";
@@ -88,18 +93,30 @@ const RobotScenePanel = ({ mode = "live", layers = BASE_LAYERS, className = "" }
   // Only a current sample may move the model. The hook no longer seeds zeros, and
   // this gate means a stale or absent stream leaves the pose where it was rather
   // than drawing it as if it were live - the cards and the 3D view have to agree.
+  // A ticking clock, so the badge degrades on its own when the stream stops. The
+  // message callbacks never fire again in that case, and without this the panel
+  // would sit on "Pose live" indefinitely (review, RC2-U05a).
+  const poseStateRef = useRef(null);
+  const now = useFreshnessNow();
   const poseState = jointPoseState({
     values: jointValues,
     liveConnected,
     lastUpdateAt,
     expected: jointNames,
+    now,
   });
 
+  poseStateRef.current = poseState;
+
+  // Keyed on `values` rather than on the derived object: a new object every render
+  // re-ran this on every tick. `values` changes only when a message arrives, which
+  // is also the only moment the pose is current.
   useEffect(() => {
-    if (robot && setJointValues && poseState.status === POSE_LIVE) {
-      setJointValues(poseState.applicable);
-    }
-  }, [robot, setJointValues, poseState.status, poseState.applicable]);
+    if (!robot || !setJointValues || !jointValues) return;
+    if (Object.keys(jointValues).length === 0) return;
+    if (!poseIsCurrent(poseStateRef.current?.status)) return;
+    setJointValues(jointValues);
+  }, [robot, setJointValues, jointValues]);
 
   // The pose badge is deliberately outside the manifest gates: whether the model
   // is drawn or not, the operator can see that there is no current pose. Hiding
@@ -107,7 +124,7 @@ const RobotScenePanel = ({ mode = "live", layers = BASE_LAYERS, className = "" }
   const poseBadge = (
     <div className="absolute left-3 top-3 z-10">
       <StatusBadge
-        status={poseState.status === POSE_LIVE ? "ok" : poseState.status}
+        status={poseState.status === "live" ? "ok" : poseState.status}
         label={poseLabel(poseState)}
       />
     </div>
@@ -143,7 +160,19 @@ const RobotScenePanel = ({ mode = "live", layers = BASE_LAYERS, className = "" }
   return (
     <div className={`relative ${className}`}>
       {poseBadge}
-      {body}
+      {/* Outside live/partial, the model keeps its last pose. Dimming it is the
+          visual half of the badge: a stale pose drawn at full strength reads as
+          current no matter what small text sits in the corner. */}
+      <div
+        className={
+          poseIsCurrent(poseState.status)
+            ? "h-full"
+            : "h-full opacity-40 transition-opacity duration-300"
+        }
+        data-pose-current={String(poseIsCurrent(poseState.status))}
+      >
+        {body}
+      </div>
     </div>
   );
 };
