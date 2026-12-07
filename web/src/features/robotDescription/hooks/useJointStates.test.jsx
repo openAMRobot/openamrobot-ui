@@ -117,4 +117,49 @@ describe("JointSliderPanel through the hook", () => {
     expect(screen.queryByText(/rad \(/)).toBeNull();
     expect(screen.queryByText(/0\.000 rad/)).toBeNull();
   });
+
+  it("stores samples that arrive after the joint list resolves", () => {
+    // Live mode is restored from localStorage before the model manifest arrives,
+    // so the subscription is created with an empty list. Reading jointNames from
+    // the closure dropped every sample until the user toggled modes.
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const { result, rerender } = renderHook(
+      ({ names }) => useJointStates({ mode: "live", ros: ROS, jointNames: names }),
+      { initialProps: { names: [] } },
+    );
+
+    rerender({ names: JOINTS });
+
+    act(() => {
+      roslib.topics[0].callback({ name: ["joint_a"], position: [0.5] });
+    });
+
+    expect(result.current.values).toEqual({ joint_a: 0.5 });
+    expect(result.current.liveConnected).toBe(true);
+    delete window.ROSLIB;
+  });
+
+  it("keeps reported telemetry when the joint list refreshes", () => {
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const { result, rerender } = renderHook(
+      ({ names }) => useJointStates({ mode: "live", ros: ROS, jointNames: names }),
+      { initialProps: { names: JOINTS } },
+    );
+
+    act(() => {
+      roslib.topics[0].callback({ name: ["joint_a"], position: [0.5] });
+    });
+
+    // A manifest refresh must not blank the panel back to UNKNOWN.
+    rerender({ names: [...JOINTS] });
+    expect(result.current.values).toEqual({ joint_a: 0.5 });
+
+    // A joint that left the model is dropped.
+    rerender({ names: ["joint_b"] });
+    expect(result.current.values).toEqual({});
+
+    delete window.ROSLIB;
+  });
 });
