@@ -24,13 +24,28 @@ export default function useJointStates({ mode, ros, jointNames }) {
 
   useEffect(() => {
     setValues((prev) => {
+      // Live mode: keep only values the robot actually reported. Seeding zeros
+      // here makes every joint look reported-as-zero, which is how a slider came
+      // to print "0.000 rad" for a joint that never sent a message (ui#88).
+      // Returning a fresh object every time makes the effect self-retrigger when
+      // a caller passes an inline array - "Maximum update depth exceeded". So
+      // each branch returns `prev` unchanged when the shape already matches.
+      if (mode === "live") return Object.keys(prev).length === 0 ? prev : {};
+      // Description mode: the slider position is operator-owned, so a joint with
+      // no value yet starts at zero, and a re-render must not reset one the
+      // operator already moved.
+      const keys = Object.keys(prev);
+      const same =
+        keys.length === jointNames.length &&
+        jointNames.every((name) => name in prev && prev[name] === (name in prev ? prev[name] : 0));
+      if (same) return prev;
       const next = {};
       jointNames.forEach((name) => {
         next[name] = name in prev ? prev[name] : 0;
       });
       return next;
     });
-  }, [jointNames]);
+  }, [jointNames, mode]);
 
   useEffect(() => {
     if (mode !== "live" || !ros || !window.ROSLIB) {
@@ -49,11 +64,16 @@ export default function useJointStates({ mode, ros, jointNames }) {
       setLiveConnected(true);
       const names = msg.name || [];
       const positions = msg.position || [];
+      // Membership is decided against the model's joint list, not against the
+      // previous value map: in live mode the map starts empty, so "already in
+      // next" would discard every first sample.
+      const allowed = new Set(jointNames);
       setValues((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
-          if (name in next && typeof positions[index] === "number") {
-            next[name] = positions[index];
+          const position = positions[index];
+          if (allowed.has(name) && typeof position === "number" && Number.isFinite(position)) {
+            next[name] = position;
           }
         });
         return next;
