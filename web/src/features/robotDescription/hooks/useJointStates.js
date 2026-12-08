@@ -23,6 +23,13 @@ export default function useJointStates({ mode, ros, jointNames }) {
   // Wall-clock of the last message actually received in live mode. Null means
   // nothing has arrived yet - which is different from "arrived and is zero".
   const [lastUpdateAt, setLastUpdateAt] = useState(null);
+  // When each joint was last reported, separately. A single timestamp for the map
+  // lets a partial message refresh joints it did not contain (review, 8 Dec).
+  const [timestamps, setTimestamps] = useState({});
+  // The joints the most recent message actually carried. A merged value map alone
+  // cannot answer "is this joint in the current sample?", and answering that from
+  // the map is what let a partial message read as a complete pose.
+  const [sampleJoints, setSampleJoints] = useState([]);
   const topicRef = useRef(null);
   // Expected joint names for the subscription callback. A ref so that a new
   // jointNames array does not tear down and reopen the subscription.
@@ -67,8 +74,9 @@ export default function useJointStates({ mode, ros, jointNames }) {
     topicRef.current = topic;
 
     topic.subscribe((msg) => {
+      const receivedAt = Date.now();
       setLiveConnected(true);
-      setLastUpdateAt(Date.now());
+      setLastUpdateAt(receivedAt);
       const names = msg.name || [];
       const positions = msg.position || [];
       // Only joints the model actually has are kept, but "the model has it" is
@@ -85,6 +93,17 @@ export default function useJointStates({ mode, ros, jointNames }) {
         });
         return next;
       });
+      // Stamp only the joints this message actually carried.
+      setSampleJoints(names.filter((name) => known.has(name)));
+      setTimestamps((prev) => {
+        const next = { ...prev };
+        names.forEach((name, index) => {
+          if (known.has(name) && typeof positions[index] === "number") {
+            next[name] = receivedAt;
+          }
+        });
+        return next;
+      });
     });
 
     return () => {
@@ -94,6 +113,8 @@ export default function useJointStates({ mode, ros, jointNames }) {
       // Drop the values on teardown: keeping them across a reconnect is how a
       // panel shows a pose from before the outage as if it were current.
       setValues({});
+      setTimestamps({});
+      setSampleJoints([]);
       setLastUpdateAt(null);
     };
   }, [mode, ros]);
@@ -117,5 +138,5 @@ export default function useJointStates({ mode, ros, jointNames }) {
     });
   }, [mode]);
 
-  return { values, setJointValue, resetJoints, liveConnected, lastUpdateAt };
+  return { values, timestamps, sampleJoints, setJointValue, resetJoints, liveConnected, lastUpdateAt };
 }

@@ -84,7 +84,7 @@ const RobotScenePanel = ({ mode = "live", layers = BASE_LAYERS, className = "" }
     [robot],
   );
 
-  const { values: jointValues, liveConnected, lastUpdateAt } = useJointStates({
+  const { values: jointValues, timestamps, sampleJoints, liveConnected, lastUpdateAt } = useJointStates({
     mode,
     ros,
     jointNames,
@@ -100,6 +100,8 @@ const RobotScenePanel = ({ mode = "live", layers = BASE_LAYERS, className = "" }
   const now = useFreshnessNow();
   const poseState = jointPoseState({
     values: jointValues,
+    timestamps,
+    sampleJoints,
     liveConnected,
     lastUpdateAt,
     expected: jointNames,

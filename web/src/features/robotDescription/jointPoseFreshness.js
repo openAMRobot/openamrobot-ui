@@ -30,21 +30,48 @@ export const FRESHNESS_TICK_MS = 400;
  * @param {object} input.values        joint name -> position, only what arrived
  * @param {boolean} input.liveConnected whether the subscription is open
  * @param {number|null} input.lastUpdateAt when the last message arrived (ms)
+ * @param {object} [input.timestamps]  joint name -> when its own value arrived (ms)
+ * @param {string[]} [input.sampleJoints] joints the most recent message carried
  * @param {string[]} input.expected    joints the model has
  * @param {number} [input.now]         injectable clock for tests
  * @returns {{status: string, missing: string[], ageMs: number|null, applicable: object}}
  */
-export function jointPoseState({ values, liveConnected, lastUpdateAt, expected = [], now = Date.now() }) {
+export function jointPoseState({
+  values,
+  timestamps,
+  sampleJoints,
+  liveConnected,
+  lastUpdateAt,
+  expected = [],
+  now = Date.now(),
+}) {
   const reported = Object.keys(values || {});
-  const missing = expected.filter((name) => !reported.includes(name));
+  // A joint can be present in the merged map and still be absent from the sample
+  // just received; that is a partial pose, not a live one.
+  const inSample = sampleJoints ? new Set(sampleJoints) : null;
+  const missing = expected.filter((name) =>
+    inSample ? !inSample.has(name) : !reported.includes(name),
+  );
+
+  // Freshness is per joint. One timestamp for the whole map means a partial
+  // message refreshes joints it never mentioned: send A and B, then A alone, and B
+  // is presented as current on the strength of a message that did not contain it
+  // (review of RC2-U05a, 8 Dec).
+  const ageOf = (name) => {
+    const at = timestamps ? timestamps[name] : undefined;
+    const stamp = at ?? lastUpdateAt;
+    return stamp == null ? null : Math.max(0, now - stamp);
+  };
+  const ages = reported.map(ageOf).filter((a) => a !== null);
+  const ageMs = ages.length ? Math.max(...ages) : null;
 
   // Nothing has ever arrived, or the transport is gone: no pose to show.
   if (!liveConnected || lastUpdateAt == null || reported.length === 0) {
     return { status: POSE_UNKNOWN, missing, ageMs: null, applicable: {} };
   }
 
-  const ageMs = Math.max(0, now - lastUpdateAt);
-  if (ageMs > JOINT_STALE_AFTER_MS) {
+  // The worst joint decides. A pose is only as current as its oldest part.
+  if (ageMs != null && ageMs > JOINT_STALE_AFTER_MS) {
     return { status: POSE_STALE, missing, ageMs, applicable: {} };
   }
 

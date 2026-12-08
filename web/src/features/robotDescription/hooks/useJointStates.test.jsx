@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 import useJointStates from "./useJointStates";
+import { jointPoseState, poseLabel, useFreshnessNow } from "../jointPoseFreshness";
 
 /**
  * The live/description difference is the point of this file. Description mode
@@ -35,10 +36,11 @@ class FakeTopic {
 const ROS = {};
 
 function Probe({ mode, ros = ROS, jointNames }) {
-  const { values, liveConnected, lastUpdateAt } = useJointStates({ mode, ros, jointNames });
+  const { values, timestamps, liveConnected, lastUpdateAt } = useJointStates({ mode, ros, jointNames });
   return (
     <>
       <span data-testid="values">{JSON.stringify(values)}</span>
+      <span data-testid="stamps">{JSON.stringify(timestamps)}</span>
       <span data-testid="connected">{String(liveConnected)}</span>
       <span data-testid="stamp">{String(lastUpdateAt)}</span>
     </>
@@ -57,6 +59,7 @@ afterEach(() => {
 });
 
 const values = () => JSON.parse(screen.getByTestId("values").textContent);
+const stamps = () => JSON.parse(screen.getByTestId("stamps").textContent);
 
 describe("useJointStates", () => {
   it("seeds zeros in description mode, because the sliders need a start", () => {
@@ -110,5 +113,110 @@ describe("useJointStates", () => {
     // A stale pose must not survive a disconnect and reappear as current.
     expect(values()).toEqual({});
     expect(screen.getByTestId("stamp").textContent).toBe("null");
+  });
+
+  it("stamps only the joints a message carried", () => {
+    // The 8 Dec review: one timestamp for the whole map lets a partial message
+    // refresh joints it never mentioned.
+    jest.useFakeTimers();
+    jest.setSystemTime(1_800_000_000_000);
+    const T0 = Date.now();
+
+    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
+    act(() => {
+      lastTopic.emit({
+        name: ["left_arm_joint_1", "left_arm_joint_2"],
+        position: [0.1, 0.2],
+      });
+    });
+    expect(stamps()).toEqual({ left_arm_joint_1: T0, left_arm_joint_2: T0 });
+
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
+    act(() => {
+      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
+    });
+
+    // Joint 2 keeps the time it was actually last reported.
+    expect(stamps().left_arm_joint_1).toBe(T0 + 600);
+    expect(stamps().left_arm_joint_2).toBe(T0);
+    jest.useRealTimers();
+  });
+
+  it("leaves the omitted joint stale after full -> partial A -> partial B", () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(1_800_000_000_000);
+
+    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
+    act(() => {
+      lastTopic.emit({
+        name: ["left_arm_joint_1", "left_arm_joint_2"],
+        position: [0.1, 0.2],
+      });
+    });
+    act(() => jest.advanceTimersByTime(100));
+    act(() => {
+      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
+    });
+    act(() => jest.advanceTimersByTime(1200));
+    act(() => {
+      lastTopic.emit({ name: ["left_arm_joint_2"], position: [0.25] });
+    });
+
+    const now = Date.now();
+    // A message arrived just now, but it was about joint 2: joint 1 was last
+    // reported 1.2 s ago, past the 1 s threshold.
+    expect(now - stamps().left_arm_joint_1).toBe(1200);
+    expect(now - stamps().left_arm_joint_2).toBe(0);
+    jest.useRealTimers();
+  });
+
+  it("expires the badge on its own after a partial sample, with no further message", () => {
+    // The reviewer asked for the badge state, not just the arithmetic: a stream
+    // that goes quiet must degrade by itself, with no click and no new message.
+    jest.useFakeTimers();
+    jest.setSystemTime(1_800_000_000_000);
+
+    const Badge = () => {
+      const { values: v, timestamps, sampleJoints, liveConnected, lastUpdateAt } = useJointStates({
+        mode: "live",
+        ros: ROS,
+        jointNames: JOINTS,
+      });
+      const now = useFreshnessNow(400);
+      const state = jointPoseState({
+        values: v,
+        timestamps,
+        sampleJoints,
+        liveConnected,
+        lastUpdateAt,
+        expected: JOINTS,
+        now,
+      });
+      return <span data-testid="badge">{poseLabel(state)}</span>;
+    };
+
+    render(<Badge />);
+    act(() => {
+      lastTopic.emit({
+        name: ["left_arm_joint_1", "left_arm_joint_2"],
+        position: [0.1, 0.2],
+      });
+    });
+    expect(screen.getByTestId("badge").textContent).toBe("Pose live");
+
+    // One partial sample for joint 1 only, then silence.
+    act(() => jest.advanceTimersByTime(300));
+    act(() => {
+      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
+    });
+    // joint 2 is still inside the window: the pose is partial, not live.
+    expect(screen.getByTestId("badge").textContent).toContain("Pose partial");
+
+    // Now the oldest joint passes the 1 s threshold with nothing arriving.
+    act(() => jest.advanceTimersByTime(1200));
+    expect(screen.getByTestId("badge").textContent).toContain("Pose stale");
+    jest.useRealTimers();
   });
 });

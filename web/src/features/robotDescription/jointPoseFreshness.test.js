@@ -124,4 +124,57 @@ describe("jointPoseState", () => {
     expect(screen.getByTestId("badge")).toHaveTextContent("Pose stale");
     jest.useRealTimers();
   });
+
+  it("does not let a partial sample refresh a joint it did not contain", () => {
+    // The 8 Dec review's sequence: A and B arrive, then A alone, then B alone.
+    // With one timestamp for the whole map, B's freshness would be borrowed from
+    // a message that said nothing about B.
+    const expected = ["joint_a", "joint_b"];
+    const values = { joint_a: 0.1, joint_b: 0.2 };
+    const T0 = 1_800_000_000_000;
+
+    const state = jointPoseState({
+      values,
+      timestamps: { joint_a: T0 + 100, joint_b: T0 + 1300 },
+      liveConnected: true,
+      lastUpdateAt: T0 + 1300,
+      expected,
+      now: T0 + 1300,
+    });
+
+    // A was last reported 1.2 s ago; B arrived just now. The pose is only as
+    // current as its oldest joint.
+    expect(state.status).toBe(POSE_STALE);
+    expect(state.ageMs).toBe(1200);
+    expect(state.applicable).toEqual({});
+  });
+
+  it("is live only when every joint has its own fresh timestamp", () => {
+    const expected = ["joint_a", "joint_b"];
+    const T0 = 1_800_000_000_000;
+    const state = jointPoseState({
+      values: { joint_a: 0.1, joint_b: 0.2 },
+      timestamps: { joint_a: T0 - 100, joint_b: T0 - 200 },
+      liveConnected: true,
+      lastUpdateAt: T0 - 100,
+      expected,
+      now: T0,
+    });
+    expect(state.status).toBe(POSE_LIVE);
+    expect(state.ageMs).toBe(200);
+  });
+
+  it("reports a joint missing from the latest sample as partial, not live", () => {
+    const T0 = 1_800_000_000_000;
+    const state = jointPoseState({
+      values: { joint_a: 0.1 },
+      timestamps: { joint_a: T0 },
+      liveConnected: true,
+      lastUpdateAt: T0,
+      expected: ["joint_a", "joint_b"],
+      now: T0,
+    });
+    expect(state.status).toBe(POSE_PARTIAL);
+    expect(state.missing).toEqual(["joint_b"]);
+  });
 });
