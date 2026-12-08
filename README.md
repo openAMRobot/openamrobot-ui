@@ -4,6 +4,11 @@
 
 **Browser dashboard for ROS 2 mobile robots.**
 
+> [!TIP]
+> **Join the team.** This repository is part of the OpenAMRobot track **Operator UI**. The web app people use to drive, teach and monitor the robot: maps, missions, camera views and teleoperation. Most tasks start in simulation, no hardware needed. Take a [good first issue](https://github.com/search?q=org%3AopenAMRobot+label%3A%22good+first+issue%22+state%3Aopen&type=issues), open a draft pull request, and grow from one issue to owning a module. A maintainer answers within two working days, and contributors are credited on the [Team page](https://botshare.ai/team).
+>
+> **[See all ten tracks →](https://botshare.ai/contribute)** · **[Contributing guide →](CONTRIBUTING.md)**
+
 Mapping, manual driving, Nav2 goals, camera views, saved routes, visual programs,
 missions, health diagnostics and recordings in one interface. No ROS tooling on the client.
 
