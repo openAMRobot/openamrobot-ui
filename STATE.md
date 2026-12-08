@@ -392,6 +392,25 @@ markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
 
+## #75 tracked-text conflict-marker guard (1 December 2026)
+
+Adds an independent CI job scanning all tracked text for line-start opening
+and closing conflict markers using Git's binary detection. The CLI fails on
+matches and Git errors. Disposable-repository regression tests exercise both
+markers, CRLF/path diagnostics, unstaged tracked edits, inline examples,
+binary/untracked exclusions and command errors. No product, ROS interface,
+dependency or robot-control behavior changes. Closes the repository guard
+follow-up to the #74 process incident; fail-fast mutation sequencing remains
+required independently of CI.
+
+## ROS CI apt retrieval retries (4 December 2026)
+
+The ROS dependency install raises apt's default of 3 retries to 5 in the CI container. Both apt-get update and the apt commands invoked by rosdep use the setting. Dependency versions and CI failure behavior after retries are unchanged.
+
+## README contributor box (7 December 2026)
+
+Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
+
 ## Proposed PR 2 telemetry fixture (30 November 2026)
 
 Prepared from main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 using the prior
