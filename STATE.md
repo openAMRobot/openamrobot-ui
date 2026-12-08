@@ -276,6 +276,31 @@ Based on `main` (`2cf91795`); A1 (#50) is merged as `8df8415e`.
   a scripted rosbridge stand-in). Not run against simulation, on the panel
   or on a robot.
 
+## A2 `proposal/rosbridge-allowlist` (Proposed, #63)
+
+Stacked on A1 at `21e95b9e83ea473c0b8d727ce4326a770f475ef4`; draft into
+`ui/gate-a-command-path`. Proposed until the software lead accepts
+contract change request #63.
+
+- Without globs rosbridge accepted any topic, so a client (for example a tab
+  still running the old UI) could publish `/cmd_vel` and skip the #90 chain.
+- `new_ui_launch.py` now passes one constant, `ROSBRIDGE_ALLOWLIST`
+  (`topics_pub_glob` 10, `topics_sub_glob` 28, `services_glob` 29 plus the
+  `/rosapi/*` rosbridge adds itself, `actions_glob` empty), to
+  `rosbridge_websocket`, and `ROSAPI_ALLOWLIST` (`params_glob` empty) to
+  `rosapi_node`. Exact names only; `/cmd_vel` and every `cmd_vel_*` input
+  are not publishable. Parameter names checked in rosbridge_suite 2.7.1:
+  `rosbridge_websocket` has no `params_glob`, rosapi does.
+- `test/test_rosbridge_allowlist.py` (pure Python, fnmatch as rosbridge
+  uses) fails if `/cmd_vel` or a glob matching it is allowed, if a web app
+  name is refused, or if the web app gains a name the test table lacks.
+- Narrowed: Topic echo, Devices page status topics and Params page nodes
+  outside the default rows reach only listed names.
+- `test/test_rosbridge_allowlist_live.py` starts `rosbridge_websocket` 2.7.1
+  with these parameters and publishes over a websocket: `/ui/cmd_vel` must
+  arrive, `/cmd_vel` must not. Runs under colcon test only (imports rclpy).
+- Evidence: CI only. Not run in a browser, in simulation or on a robot.
+
 Open issues on 30 Oct: #19, #28, #29, #31, #32, #33, #34, #35, #36, #37,
 #39. Open pull requests on 30 Oct: drafts #21 and #40 to #46, #50 (A1) and
 #54 (A2).
@@ -299,6 +324,127 @@ failures and one error; the fixed helper passes all nine. No ROS, Docker,
 web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
+
+
+## Proposed camera-only integration preparation (28 November 2026)
+
+- Documentation-only proposal in docs/camera-view-integration-proposal.md, based on main 2cf9179. Reuses Camera.jsx and the UI #68/#55/#62 inventory; upperbody #148 already owns the model handoff.
+- No source behavior, dependency, topic, allowlist or rc.1 pin changes. Camera source identities and freshness semantics require owner agreement. Every new ROS caller must update #64's exact allowlist and tests; HTTP streaming is a separate boundary.
+- Agent draft stays Proposed until work-package owner adopt/adapt/reject. No camera, browser, ROS or hardware validation claimed. Model start remains after the rc.1 tag; telemetry, controls and overlays retain their contract gates.
+
+
+## Proposed executable camera lifecycle update (28 November 2026, #72)
+
+- Supersedes the initial documentation-only status of #72: existing Camera.jsx now resets its HTTP image on robot host/port, topic or quality changes; requires Start again; invalidates old callbacks and mounts a fresh image on retry.
+- Adds accessible source/quality labels and explicit stream display states. Capture timestamps/freshness remain unknown; this is not readiness or authentication.
+- Reuses the existing Camera panel in Map and Status. No new ROS callers, motion paths, topics, packages, backend, dependencies or rc.1 pins; #64 allowlist unchanged. Its new-caller rule remains required for future consumers.
+- Component regressions and synthetic production-browser checks are included. Exact commands, counts and negative-control results belong in the current-head PR body. Actual camera/MJPEG timing, ROS, robot and safety acceptance are not established. Agent PR remains Proposed/draft pending work-package owner adopt/adapt/reject.
+- Combined-model work remains with #55 after the rc.1 tag. Telemetry/readiness, I1/controller ownership and perception-overlay contract gates remain in place.
+
+
+### Camera metadata availability follow-up (#72)
+
+- Existing viewer exposes a collapsible source/metadata readout: configured stream label and image topic, with physical identity, capture timestamp, coordinate frame and calibration ID explicitly Not reported. A topic is never assigned to a head/wrist/base role by inference.
+- Runtime role bindings and metadata producers are not approved by the C9 recording proposal (interfaces main a029d2c, docs/c9-lerobot-dataset-contract.md remains Proposed). Upperbody #90 perception output is also Proposed; no consumer or overlay is connected here.
+- No inferred target, plan/preview/execute action, model inference dependency or new ROS caller is added. User/owners are asked for approved stream/profile and metadata sources. Existing camera-only display stays usable without a detector.
+## #64 owner-feedback update (26 November 2026)
+
+Explicit docking/sensor/camera subscriptions added; AppConfig and nav2d key sets
+are derived from source and must be completely classified. Inactive SET_POINT
+is explicitly denied until it has a reviewed caller. Camera options are derived
+from constants; their default must be selectable. README distinguishes publish,
+subscribe, rosapi introspection/parameter access and the separate HTTP stream.
+Link checks retry transient failures without accepting 503. ROS JUnit is retained
+as a workflow artifact on success/failure. Proposed #63; owner adoption pending.
+
+## #64 strict link-check owner correction (28 November 2026)
+
+Owner comment 7239575295 supersedes the earlier gateway acceptance policy.
+The existing blocking link check accepts only 200/206/429, with five retries,
+a five-second retry wait and a 30-second timeout. Persistent 502/503/504 and
+404 responses fail. Retry settings do not guarantee HTTP 5xx responses are
+retried: local lychee 0.24.2 rejected the first returned 503 immediately.
+The earlier 8650c4c policy accepted gateway errors as success and is replaced.
+The rosbridge implementation is unchanged; #63 owner adoption remains pending.
+
+## Proposed #59 frontend bundle-drift guard (29 November 2026)
+
+Based on main b643dc367a03e10732f5f3d53f8733647cf5d6ec. Web CI builds once
+and uploads the exact payload for ROS CI; staging and the isolated installed
+app are compared by filename and SHA-256, including public ROS libraries,
+CSS and other assets. Missing/changed/extra files, invalid manifests and
+broken links/cycles fail; the package root README scaffold alone is excluded.
+Existing sync/build scripts now invoke the guard. Existing installed-app
+cleanup is exercised with an obsolete-asset seed before the real colcon build.
+The installed Flask test client must serve every expected file byte-for-byte.
+Fault controls reject changed/missing/extra assets and restore the test install.
+
+Untracked 24 legacy generated static/app copies while preserving their README
+and all original web sources/licence notices. No generated replacement is
+committed. No dependency manifest, backend API, ROS caller, command/safety
+path or release pin changes. Full receipts belong in workflow artifacts.
+
+Overlap checked with #62, which owns the proposed runtime build-info API;
+that API and twin work are not duplicated here. #51 frontend media and
+#55/#72 CI/STATE work need ordinary rebase/integration, not a second build
+pipeline. UI/backend owner adoption and review are required before merge.
+This does not verify an already running stale deployment or real robot.
+
+Local verification: 15 portable standard-library tests pass. Two real symlink
+cases are reserved for Linux CI because this Windows host lacks file-symlink
+privilege; no skip was added. Disabling mismatch rejection produces five
+failures and one error in the same 15 cases; restoring the guard passes all.
+Bash syntax checks, Python compilation, workflow YAML and diff checks pass.
+Actual frontend/colcon/served-asset validation requires the hosted CI run.
+
+## #74 missing frontend startup correction (30 November 2026)
+
+The Flask executable now rejects a missing installed app/index.html before
+initializing ROS, constructing its node or starting HTTP. The RuntimeError
+names the installed directory, both frontend build/sync scripts and the need
+to rebuild the ROS workspace. A directory named index.html is also rejected.
+Regression tests exercise these two failures and successful startup when the
+file is present, with ROS/node/HTTP boundaries mocked so no robot commands
+or listener are started. Existing bundle comparisons remain unchanged.
+This is the focused correction requested in review 6110282500; owner review
+and adoption are still required and #74 remains draft. No docs install change.
+
+Local isolated main() control-flow check runs the committed three regression
+cases: baseline 5cde60d fails both missing/directory cases and passes the valid
+file control; corrected code passes all three. ROS/node/HTTP boundaries are
+stubbed locally, so this is not a full ROS-module execution claim. The existing
+15 portable bundle tests also pass; the two symlink cases remain for Linux CI.
+### Camera draft integration after #64 merge (28 November 2026)
+
+Merged main def54951c4c9b0389f7edb84586162103b577d70 into #72, preserving
+both STATE histories, accepted bridge restrictions, strict link checking and
+ROS JUnit retention. Camera implementation is unchanged. The existing camera
+browser JUnit/screenshots retention is retained. Final-head hosted results
+are required; this stays Proposed/draft pending UI-owner adoption. Metadata
+producer bindings, authentication (#71), overlays and hardware remain separate.
+
+## #72 raw stream-topic review correction (29 November 2026)
+
+Integrated main b643dc3 (DCO configuration). New raw-src regressions cover
+all three existing topic choices. Hosted run 46253804995 on tests-only head
+12500a2 demonstrates the encoded-topic failure before this fix. The stream
+URL now keeps topic raw and uses URLSearchParams only for the other options.
+The browser fixture models a server that does not decode topic values and
+asserts the raw src, rather than silently accepting an encoded topic.
+Camera roles and physical identity, timestamp, frame and calibration remain
+Not reported; no new ROS caller or runtime mapping is introduced. #55 drops
+its camera component/test/option changes; #72 owns them. No live stream is
+approved, so this verification remains fixture/component evidence.
+
+## #74 integration after camera #72 (30 November 2026)
+
+Integrated main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 after camera #72
+merged, preserving both STATE histories and camera browser/JUnit retention
+alongside the single-artifact bundle pipeline. No guard or startup behavior
+is changed by this integration. An intermediate merge committed STATE conflict
+markers after a shell continued past a failed validation; this follow-up
+removes all three markers and preserves both complete sections. Fresh final-
+head checks are required; intermediate merge results are not acceptance.
 
 ### Proposed operator status review (follow-up to #62)
 
