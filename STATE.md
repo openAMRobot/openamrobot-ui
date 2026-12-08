@@ -422,3 +422,13 @@ claiming readiness or physical data. Existing toolchain dependencies are reused.
 CI adds state controls and isolated browser checks with retained evidence.
 Owner adoption and approved producer/runtime contracts are required before
 production integration. It does not establish robot or safety acceptance.
+
+## Proposed PR 3 manipulation fixture (30 November 2026)
+
+Stacked on the Proposed telemetry fixture #76, parent 084966d. Adds executable
+local Plan/Preview/Execute, distinct outcomes, invalidation and reconnect
+controls using synthetic inputs only. No ROS caller, command transport,
+production route, vendor SDK or controller path is added. Gripper, Cartesian
+and lift execution remain unsupported. Owner adoption, interfaces #36
+integration and deployed planning/execution/ownership contracts remain gates.
+Fixture evidence is not robot, simulation or physical acceptance.
