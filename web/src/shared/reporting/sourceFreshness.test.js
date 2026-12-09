@@ -52,7 +52,7 @@ describe("sourceFreshness", () => {
 
 describe("STALE_AFTER_MS", () => {
   it("carries a positive threshold for every source, including joint state", () => {
-    for (const [source, ms] of Object.entries(STALE_AFTER_MS)) {
+    for (const ms of Object.values(STALE_AFTER_MS)) {
       expect(typeof ms).toBe("number");
       expect(ms).toBeGreaterThan(0);
     }
