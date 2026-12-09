@@ -84,23 +84,25 @@ export default function useJointStates({ mode, ros, jointNames }) {
       // values start empty, so an "already present" test would reject every first
       // sample. Anything else the message carries is ignored rather than shown.
       const known = new Set(jointNamesRef.current);
+      // A joint counts as present only when it carried a usable position. A null
+      // or NaN entry is a joint the robot did NOT report: ROS often sends NaN as
+      // null over JSON, and counting it as present made the pose read "live" with
+      // a joint that has no value at all (review, 9 Dec).
+      const usable = (name, index) =>
+        known.has(name) && typeof positions[index] === "number" && Number.isFinite(positions[index]);
+
       setValues((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
-          if (known.has(name) && typeof positions[index] === "number") {
-            next[name] = positions[index];
-          }
+          if (usable(name, index)) next[name] = positions[index];
         });
         return next;
       });
-      // Stamp only the joints this message actually carried.
-      setSampleJoints(names.filter((name) => known.has(name)));
+      setSampleJoints(names.filter(usable));
       setTimestamps((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
-          if (known.has(name) && typeof positions[index] === "number") {
-            next[name] = receivedAt;
-          }
+          if (usable(name, index)) next[name] = receivedAt;
         });
         return next;
       });

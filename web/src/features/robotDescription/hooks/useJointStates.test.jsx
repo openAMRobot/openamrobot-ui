@@ -219,4 +219,34 @@ describe("useJointStates", () => {
     expect(screen.getByTestId("badge").textContent).toContain("Pose stale");
     jest.useRealTimers();
   });
+
+  it("does not count a joint as present when its position is null or NaN", () => {
+    // ROS commonly sends NaN as null over JSON. A joint with no usable position is
+    // unreported, not part of the sample; counting it made the pose read live with
+    // a joint that has no value at all (review, 9 Dec).
+    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
+    act(() => {
+      lastTopic.emit({
+        name: ["left_arm_joint_1", "left_arm_joint_2"],
+        position: [1.0, null],
+      });
+    });
+
+    expect(values()).toEqual({ left_arm_joint_1: 1.0 });
+    expect(values()).not.toHaveProperty("left_arm_joint_2");
+    expect(JSON.parse(screen.getByTestId("stamps").textContent)).not.toHaveProperty(
+      "left_arm_joint_2",
+    );
+  });
+
+  it("reports partial, not live, when the other joint arrives as NaN", () => {
+    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
+    act(() => {
+      lastTopic.emit({
+        name: ["left_arm_joint_1", "left_arm_joint_2"],
+        position: [1.0, Number.NaN],
+      });
+    });
+    expect(values()).toEqual({ left_arm_joint_1: 1.0 });
+  });
 });

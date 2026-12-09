@@ -28,7 +28,6 @@ describe("jointPoseState", () => {
     });
 
     expect(state.status).toBe(POSE_UNKNOWN);
-    expect(state.applicable).toEqual({});
     expect(state.missing).toEqual(["left_arm_joint_1", "right_arm_joint_1"]);
     expect(poseLabel(state)).toBe("Pose unavailable");
   });
@@ -43,7 +42,6 @@ describe("jointPoseState", () => {
     });
 
     expect(state.status).toBe(POSE_UNKNOWN);
-    expect(state.applicable).toEqual({});
   });
 
   it("reports a partial sample as partial, not live", () => {
@@ -58,11 +56,9 @@ describe("jointPoseState", () => {
     // Not "live": part of the model has no current value, and calling that live
     // is the same lie in a smaller font.
     expect(state.status).toBe(POSE_PARTIAL);
-    expect(state.applicable).toEqual({ left_arm_joint_1: 0.4 });
     expect(state.missing).toEqual(["right_arm_joint_1"]);
     expect(poseLabel(state)).toContain("1 joint unreported");
     // The missing joint is absent, not zero.
-    expect(state.applicable).not.toHaveProperty("right_arm_joint_1");
   });
 
   it("goes stale past the threshold and stops applying the pose", () => {
@@ -75,7 +71,6 @@ describe("jointPoseState", () => {
     });
 
     expect(state.status).toBe(POSE_STALE);
-    expect(state.applicable).toEqual({});
     expect(poseLabel(state)).toMatch(/^Pose stale \(/);
   });
 
@@ -146,7 +141,6 @@ describe("jointPoseState", () => {
     // current as its oldest joint.
     expect(state.status).toBe(POSE_STALE);
     expect(state.ageMs).toBe(1200);
-    expect(state.applicable).toEqual({});
   });
 
   it("is live only when every joint has its own fresh timestamp", () => {

@@ -34,7 +34,7 @@ export const FRESHNESS_TICK_MS = 400;
  * @param {string[]} [input.sampleJoints] joints the most recent message carried
  * @param {string[]} input.expected    joints the model has
  * @param {number} [input.now]         injectable clock for tests
- * @returns {{status: string, missing: string[], ageMs: number|null, applicable: object}}
+ * @returns {{status: string, missing: string[], ageMs: number|null}}
  */
 export function jointPoseState({
   values,
@@ -67,19 +67,19 @@ export function jointPoseState({
 
   // Nothing has ever arrived, or the transport is gone: no pose to show.
   if (!liveConnected || lastUpdateAt == null || reported.length === 0) {
-    return { status: POSE_UNKNOWN, missing, ageMs: null, applicable: {} };
+    return { status: POSE_UNKNOWN, missing, ageMs: null };
   }
 
   // The worst joint decides. A pose is only as current as its oldest part.
   if (ageMs != null && ageMs > JOINT_STALE_AFTER_MS) {
-    return { status: POSE_STALE, missing, ageMs, applicable: {} };
+    return { status: POSE_STALE, missing, ageMs };
   }
 
   // A partial sample is NOT "live": some of the model has no current value, and
   // calling that live is the same lie in a smaller font. It is its own state, so
   // the badge can say so while the joints that did arrive are still drawn.
   const status = missing.length > 0 ? POSE_PARTIAL : POSE_LIVE;
-  return { status, missing, ageMs, applicable: { ...values } };
+  return { status, missing, ageMs };
 }
 
 /** A short, honest label for the panel. */
