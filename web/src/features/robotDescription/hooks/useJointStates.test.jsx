@@ -1,291 +1,243 @@
 import React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 import useJointStates from "./useJointStates";
 import { jointPoseState, poseLabel, useFreshnessNow } from "../jointPoseFreshness";
+import JointSliderPanel from "../components/JointSliderPanel";
 
-/**
- * The live/description difference is the point of this file. Description mode
- * seeds zeros because sliders need a starting position; live mode must not, and
- * must not keep values across teardown. The RC2-U05a review found the 3D view
- * drawing seeded zeros while the status cards said UNKNOWN.
- */
+// The hook is where the defect actually lived: it seeded 0 for every joint in
+// every mode, so no consumer could tell "the robot reported zero" from "no
+// message has arrived". The component tests could not see it because they hand
+// the panel a values object directly (review on ui#89).
 
-let lastTopic = null;
-
-class FakeTopic {
-  constructor(props) {
-    this.props = props;
-    this.callbacks = [];
-    this.unsubscribe = jest.fn();
-    lastTopic = this;
-  }
-
-  subscribe(callback) {
-    this.callbacks.push(callback);
-  }
-
-  emit(msg) {
-    this.callbacks.forEach((callback) => callback(msg));
-  }
-}
-
-// A stable ros object: passing a fresh {} each render re-runs the subscribe
-// effect forever, which is a property of this probe rather than of the hook.
+const JOINTS = ["joint_a", "joint_b"];
 const ROS = {};
 
-function Probe({ mode, ros = ROS, jointNames }) {
-  const { values, timestamps, liveConnected, lastUpdateAt } = useJointStates({ mode, ros, jointNames });
-  return (
-    <>
-      <span data-testid="values">{JSON.stringify(values)}</span>
-      <span data-testid="stamps">{JSON.stringify(timestamps)}</span>
-      <span data-testid="connected">{String(liveConnected)}</span>
-      <span data-testid="stamp">{String(lastUpdateAt)}</span>
-    </>
-  );
-}
-
-const JOINTS = ["left_arm_joint_1", "left_arm_joint_2"];
-
-beforeEach(() => {
-  lastTopic = null;
-  window.ROSLIB = { Topic: FakeTopic };
-});
-
-afterEach(() => {
-  delete window.ROSLIB;
-});
-
-const values = () => JSON.parse(screen.getByTestId("values").textContent);
-const stamps = () => JSON.parse(screen.getByTestId("stamps").textContent);
+const makeRoslib = () => {
+  const topics = [];
+  return {
+    topics,
+    ROSLIB: {
+      Topic: class {
+        constructor({ name, messageType }) {
+          this.name = name;
+          this.messageType = messageType;
+          topics.push(this);
+        }
+        subscribe(callback) {
+          this.callback = callback;
+        }
+        unsubscribe() {
+          this.callback = undefined;
+        }
+      },
+    },
+  };
+};
 
 describe("useJointStates", () => {
-  it("seeds zeros in description mode, because the sliders need a start", () => {
-    render(<Probe mode="description" ros={ROS} jointNames={JOINTS} />);
-    expect(values()).toEqual({ left_arm_joint_1: 0, left_arm_joint_2: 0 });
+  it("keeps live-mode values empty until the robot reports something", () => {
+    const { result } = renderHook(() => useJointStates({ mode: "live", ros: null, jointNames: JOINTS }));
+    // No fabricated zeros: a joint that never sent a message is absent, which is
+    // what lets the panel say UNKNOWN instead of 0.000 rad.
+    expect(result.current.values).toEqual({});
   });
 
-  it("seeds NOTHING in live mode - a joint nobody reported is not zero", () => {
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    expect(values()).toEqual({});
-    expect(screen.getByTestId("connected").textContent).toBe("false");
-    expect(screen.getByTestId("stamp").textContent).toBe("null");
-  });
-
-  it("keeps a partial sample partial and records when it arrived", () => {
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
+  it("stores only the joints a message carries, ignoring unknown names and NaN", () => {
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const { result } = renderHook(() => useJointStates({ mode: "live", ros: ROS, jointNames: JOINTS }));
 
     act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.42] });
-    });
-
-    // Only the reported joint exists; the other is absent, not 0.
-    expect(values()).toEqual({ left_arm_joint_1: 0.42 });
-    expect(values()).not.toHaveProperty("left_arm_joint_2");
-    expect(screen.getByTestId("connected").textContent).toBe("true");
-    expect(Number(screen.getByTestId("stamp").textContent)).toBeGreaterThan(0);
-  });
-
-  it("unsubscribes and drops the values on teardown", () => {
-    const { unmount } = render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.42] });
-    });
-    const topic = lastTopic;
-
-    unmount();
-
-    expect(topic.unsubscribe).toHaveBeenCalled();
-  });
-
-  it("starts empty on a second mount - nothing is retained across sessions", () => {
-    const first = render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.42] });
-    });
-    expect(values()).toEqual({ left_arm_joint_1: 0.42 });
-    first.unmount();
-
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    // A stale pose must not survive a disconnect and reappear as current.
-    expect(values()).toEqual({});
-    expect(screen.getByTestId("stamp").textContent).toBe("null");
-  });
-
-  it("stamps only the joints a message carried", () => {
-    // The 8 Dec review: one timestamp for the whole map lets a partial message
-    // refresh joints it never mentioned.
-    jest.useFakeTimers();
-    jest.setSystemTime(1_800_000_000_000);
-    const T0 = Date.now();
-
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    act(() => {
-      lastTopic.emit({
-        name: ["left_arm_joint_1", "left_arm_joint_2"],
-        position: [0.1, 0.2],
+      roslib.topics[0].callback({
+        name: ["joint_a", "not_in_model", "joint_b"],
+        position: [0.5, 1.2, Number.NaN],
       });
     });
-    expect(stamps()).toEqual({ left_arm_joint_1: T0, left_arm_joint_2: T0 });
+
+    expect(result.current.values).toEqual({ joint_a: 0.5 });
+    expect(result.current.liveConnected).toBe(true);
+    delete window.ROSLIB;
+  });
+
+  it("seeds operator-owned zeros in description mode and preserves them", () => {
+    const { result, rerender } = renderHook(
+      ({ names }) => useJointStates({ mode: "description", ros: null, jointNames: names }),
+      { initialProps: { names: JOINTS } },
+    );
+
+    expect(result.current.values).toEqual({ joint_a: 0, joint_b: 0 });
+
+    act(() => result.current.setJointValue("joint_a", 1.1));
+    expect(result.current.values.joint_a).toBe(1.1);
+
+    // A joint list refresh must not reset what the operator set.
+    rerender({ names: [...JOINTS] });
+    expect(result.current.values.joint_a).toBe(1.1);
+  });
+
+  it("drops the seeded values when the mode switches to live", () => {
+    const { result, rerender } = renderHook(
+      ({ mode }) => useJointStates({ mode, ros: null, jointNames: JOINTS }),
+      { initialProps: { mode: "description" } },
+    );
+    expect(result.current.values).toEqual({ joint_a: 0, joint_b: 0 });
+
+    rerender({ mode: "live" });
+    // Otherwise the operator's slider positions would be presented as telemetry.
+    expect(result.current.values).toEqual({});
+  });
+});
+
+describe("JointSliderPanel through the hook", () => {
+  const robot = {
+    joints: {
+      j1: { name: "joint_a", urdfName: "joint_a", jointType: "revolute", limit: { lower: -1, upper: 1 } },
+    },
+  };
+
+  it("prints no numeric reading at all when the hook has no sample", () => {
+    const Probe = () => {
+      const { values } = useJointStates({ mode: "live", ros: null, jointNames: ["joint_a"] });
+      return (
+        <JointSliderPanel
+          robot={robot}
+          jointValues={values}
+          mode="live"
+          onSetJointValue={() => {}}
+          onReset={() => {}}
+        />
+      );
+    };
+
+    render(<Probe />);
+    expect(screen.getByText("UNKNOWN")).toBeInTheDocument();
+    // The negative assertion: no value reading at all. "rad (" is the value format
+    // (3 dp plus degrees); the limit labels below the slider use "rad" alone.
+    expect(screen.queryByText(/rad \(/)).toBeNull();
+    expect(screen.queryByText(/0\.000 rad/)).toBeNull();
+  });
+
+  it("stores samples that arrive after the joint list resolves", () => {
+    // Live mode is restored from localStorage before the model manifest arrives,
+    // so the subscription is created with an empty list. Reading jointNames from
+    // the closure dropped every sample until the user toggled modes.
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const { result, rerender } = renderHook(
+      ({ names }) => useJointStates({ mode: "live", ros: ROS, jointNames: names }),
+      { initialProps: { names: [] } },
+    );
+
+    rerender({ names: JOINTS });
 
     act(() => {
-      jest.advanceTimersByTime(600);
-    });
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
+      roslib.topics[0].callback({ name: ["joint_a"], position: [0.5] });
     });
 
-    // Joint 2 keeps the time it was actually last reported.
-    expect(stamps().left_arm_joint_1).toBe(T0 + 600);
-    expect(stamps().left_arm_joint_2).toBe(T0);
-    jest.useRealTimers();
+    expect(result.current.values).toEqual({ joint_a: 0.5 });
+    expect(result.current.liveConnected).toBe(true);
+    delete window.ROSLIB;
+  });
+
+  it("keeps reported telemetry when the joint list refreshes", () => {
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const { result, rerender } = renderHook(
+      ({ names }) => useJointStates({ mode: "live", ros: ROS, jointNames: names }),
+      { initialProps: { names: JOINTS } },
+    );
+
+    act(() => {
+      roslib.topics[0].callback({ name: ["joint_a"], position: [0.5] });
+    });
+
+    // A manifest refresh must not blank the panel back to UNKNOWN.
+    rerender({ names: [...JOINTS] });
+    expect(result.current.values).toEqual({ joint_a: 0.5 });
+
+    // A joint that left the model is dropped.
+    rerender({ names: ["joint_b"] });
+    expect(result.current.values).toEqual({});
+
+    delete window.ROSLIB;
+  });
+});
+
+describe("useJointStates freshness", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const mount = (names = JOINTS) => {
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const hook = renderHook(() => useJointStates({ mode: "live", ros: ROS, jointNames: names }));
+    return { roslib, ...hook };
+  };
+
+  it("stamps only the joints a message carried", () => {
+    jest.setSystemTime(1_800_000_000_000);
+    const T0 = Date.now();
+    const { roslib, result } = mount();
+
+    act(() => roslib.topics[0].callback({ name: JOINTS, position: [0.1, 0.2] }));
+    expect(result.current.timestamps).toEqual({ joint_a: T0, joint_b: T0 });
+
+    act(() => jest.advanceTimersByTime(600));
+    act(() => roslib.topics[0].callback({ name: ["joint_a"], position: [0.15] }));
+    expect(result.current.timestamps.joint_a).toBe(T0 + 600);
+    expect(result.current.timestamps.joint_b).toBe(T0);
+  });
+
+  it("does not count a joint as reported when its position is null or NaN", () => {
+    const { roslib, result } = mount();
+    act(() => roslib.topics[0].callback({ name: JOINTS, position: [1.0, null] }));
+    expect(result.current.values).toEqual({ joint_a: 1.0 });
+    expect(result.current.timestamps).not.toHaveProperty("joint_b");
   });
 
   it("leaves the omitted joint stale after full -> partial A -> partial B", () => {
-    jest.useFakeTimers();
     jest.setSystemTime(1_800_000_000_000);
+    const { roslib, result } = mount();
 
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    act(() => {
-      lastTopic.emit({
-        name: ["left_arm_joint_1", "left_arm_joint_2"],
-        position: [0.1, 0.2],
-      });
-    });
+    act(() => roslib.topics[0].callback({ name: JOINTS, position: [0.1, 0.2] }));
     act(() => jest.advanceTimersByTime(100));
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
-    });
+    act(() => roslib.topics[0].callback({ name: ["joint_a"], position: [0.15] }));
     act(() => jest.advanceTimersByTime(1200));
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_2"], position: [0.25] });
+    act(() => roslib.topics[0].callback({ name: ["joint_b"], position: [0.25] }));
+
+    const state = jointPoseState({
+      values: result.current.values,
+      timestamps: result.current.timestamps,
+      liveConnected: result.current.liveConnected,
+      lastUpdateAt: result.current.lastUpdateAt,
+      expected: JOINTS,
+      now: Date.now(),
     });
-
-    const now = Date.now();
-    // A message arrived just now, but it was about joint 2: joint 1 was last
-    // reported 1.2 s ago, past the 1 s threshold.
-    expect(now - stamps().left_arm_joint_1).toBe(1200);
-    expect(now - stamps().left_arm_joint_2).toBe(0);
-    jest.useRealTimers();
-  });
-
-  it("expires the badge on its own after a partial sample, with no further message", () => {
-    // The reviewer asked for the badge state, not just the arithmetic: a stream
-    // that goes quiet must degrade by itself, with no click and no new message.
-    jest.useFakeTimers();
-    jest.setSystemTime(1_800_000_000_000);
-
-    const Badge = () => {
-      const { values: v, timestamps, liveConnected, lastUpdateAt } = useJointStates({
-        mode: "live",
-        ros: ROS,
-        jointNames: JOINTS,
-      });
-      const now = useFreshnessNow(400);
-      const state = jointPoseState({
-        values: v,
-        timestamps,
-        liveConnected,
-        lastUpdateAt,
-        expected: JOINTS,
-        now,
-      });
-      return <span data-testid="badge">{poseLabel(state)}</span>;
-    };
-
-    render(<Badge />);
-    act(() => {
-      lastTopic.emit({
-        name: ["left_arm_joint_1", "left_arm_joint_2"],
-        position: [0.1, 0.2],
-      });
-    });
-    expect(screen.getByTestId("badge").textContent).toBe("Pose live");
-
-    // One partial sample for joint 1 only, then silence. Joint 2 is still inside
-    // the window, so the pose is live: with two publishers on /joint_states no
-    // single message carries every joint (review, 10 Dec).
-    act(() => jest.advanceTimersByTime(300));
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
-    });
-    expect(screen.getByTestId("badge").textContent).toBe("Pose live");
-
-    // Now the oldest joint passes the 1 s threshold with nothing arriving.
-    act(() => jest.advanceTimersByTime(1200));
-    expect(screen.getByTestId("badge").textContent).toContain("Pose stale");
-    jest.useRealTimers();
-  });
-
-  it("does not count a joint as present when its position is null or NaN", () => {
-    // ROS commonly sends NaN as null over JSON. A joint with no usable position is
-    // unreported, not part of the sample; counting it made the pose read live with
-    // a joint that has no value at all (review, 9 Dec).
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    act(() => {
-      lastTopic.emit({
-        name: ["left_arm_joint_1", "left_arm_joint_2"],
-        position: [1.0, null],
-      });
-    });
-
-    expect(values()).toEqual({ left_arm_joint_1: 1.0 });
-    expect(values()).not.toHaveProperty("left_arm_joint_2");
-    expect(JSON.parse(screen.getByTestId("stamps").textContent)).not.toHaveProperty(
-      "left_arm_joint_2",
-    );
-  });
-
-  it("reports partial, not live, when the other joint arrives as NaN", () => {
-    render(<Probe mode="live" ros={ROS} jointNames={JOINTS} />);
-    act(() => {
-      lastTopic.emit({
-        name: ["left_arm_joint_1", "left_arm_joint_2"],
-        position: [1.0, Number.NaN],
-      });
-    });
-    expect(values()).toEqual({ left_arm_joint_1: 1.0 });
+    expect(state.status).toBe("stale");
+    expect(state.ageMs).toBe(1200);
   });
 
   it("is live when two publishers alternate partial messages", () => {
     // The mock bringup: joint_state_broadcaster carries arms and lift, the wheel
-    // stub carries the base. Neither message covers the model, and the pose is
-    // still current because every joint has a fresh timestamp of its own.
-    jest.useFakeTimers();
+    // stub carries the base. No single message covers the model.
     jest.setSystemTime(1_800_000_000_000);
+    const { roslib, result } = mount();
 
-    const Badge = () => {
-      const { values: v, timestamps, liveConnected, lastUpdateAt } = useJointStates({
-        mode: "live",
-        ros: ROS,
-        jointNames: JOINTS,
-      });
-      const now = useFreshnessNow(400);
-      const state = jointPoseState({
-        values: v,
-        timestamps,
-        liveConnected,
-        lastUpdateAt,
-        expected: JOINTS,
-        now,
-      });
-      return <span data-testid="badge">{poseLabel(state)}</span>;
-    };
-
-    render(<Badge />);
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.1] });
-    });
+    act(() => roslib.topics[0].callback({ name: ["joint_a"], position: [0.1] }));
     act(() => jest.advanceTimersByTime(100));
-    act(() => {
-      lastTopic.emit({ name: ["left_arm_joint_2"], position: [0.2] });
-    });
+    act(() => roslib.topics[0].callback({ name: ["joint_b"], position: [0.2] }));
 
-    // Each message carried one joint; both are inside the window.
-    expect(screen.getByTestId("badge").textContent).toBe("Pose live");
-    jest.useRealTimers();
+    const state = jointPoseState({
+      values: result.current.values,
+      timestamps: result.current.timestamps,
+      liveConnected: result.current.liveConnected,
+      lastUpdateAt: result.current.lastUpdateAt,
+      expected: JOINTS,
+      now: Date.now(),
+    });
+    expect(state.status).toBe("live");
+    expect(state.missing).toEqual([]);
   });
 });

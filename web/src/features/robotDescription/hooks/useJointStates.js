@@ -23,38 +23,63 @@ export default function useJointStates({ mode, ros, jointNames }) {
   // Wall-clock of the last message actually received in live mode. Null means
   // nothing has arrived yet - which is different from "arrived and is zero".
   const [lastUpdateAt, setLastUpdateAt] = useState(null);
-  // When each joint was last reported, separately. A single timestamp for the map
-  // lets a partial message refresh joints it did not contain (review, 8 Dec).
+  // When each joint was last reported, separately: one timestamp for the whole map
+  // lets a message about one publisher refresh another's joints (review, 8 Dec).
   const [timestamps, setTimestamps] = useState({});
   const topicRef = useRef(null);
-  // Expected joint names for the subscription callback. A ref so that a new
-  // jointNames array does not tear down and reopen the subscription.
+  // The subscription outlives the joint list: a page that restores live mode from
+  // localStorage subscribes before the model manifest arrives, so the callback must
+  // read the current names rather than the ones captured when it was created.
   const jointNamesRef = useRef(jointNames);
+  jointNamesRef.current = jointNames;
+  // Distinguishes "the mode changed" (drop operator values) from "the joint list
+  // refreshed" (keep what the robot reported).
+  const lastModeRef = useRef(mode);
 
   useEffect(() => {
+    const modeChanged = lastModeRef.current !== mode;
+    lastModeRef.current = mode;
+    if (modeChanged) {
+      // Operator slider positions must not survive into live mode as telemetry,
+      // and live values must not survive into description mode as operator values.
+      setTimestamps({});
+      setLastUpdateAt(null);
+    }
     setValues((prev) => {
-      // Description mode drives the sliders, so a joint with no value needs a
-      // starting position and zero is the honest one there.
-      //
-      // Live mode does NOT seed: a joint nobody has reported must stay absent so
-      // a consumer can tell "0.000 rad" from "no data". Seeding zeros here is what
-      // made a 3D pose look real while the status cards said UNKNOWN (RC2-U05a
-      // review). Any previous values are also dropped when the joint set changes,
-      // because they belong to the old robot description.
-      if (mode === "live") return {};
-      // Keep a value the operator already set for a joint that still exists; only
-      // genuinely new joints start at zero, so a re-render cannot reset sliders.
+      // Live mode: keep only values the robot actually reported. Seeding zeros
+      // here makes every joint look reported-as-zero, which is how a slider came
+      // to print "0.000 rad" for a joint that never sent a message (ui#88).
+      // Returning a fresh object every time makes the effect self-retrigger when
+      // a caller passes an inline array - "Maximum update depth exceeded". So
+      // each branch returns `prev` unchanged when the shape already matches.
+      if (mode === "live") {
+        // Switching into live mode must drop the operator's description-mode
+        // values, or a slider position would be presented as telemetry.
+        if (modeChanged) return Object.keys(prev).length === 0 ? prev : {};
+        // A manifest refresh is not a reason to forget what the robot reported:
+        // drop only joints that left the model.
+        const allowed = new Set(jointNames);
+        const keys = Object.keys(prev);
+        if (keys.every((name) => allowed.has(name))) return prev;
+        const kept = {};
+        keys.forEach((name) => {
+          if (allowed.has(name)) kept[name] = prev[name];
+        });
+        return kept;
+      }
+      // Description mode: the slider position is operator-owned, so a joint with
+      // no value yet starts at zero, and a re-render must not reset one the
+      // operator already moved.
+      const prevKeys = Object.keys(prev);
       const next = {};
       jointNames.forEach((name) => {
         next[name] = name in prev ? prev[name] : 0;
       });
-      return next;
+      const unchanged =
+        prevKeys.length === jointNames.length && jointNames.every((name) => name in prev);
+      return unchanged ? prev : next;
     });
   }, [jointNames, mode]);
-
-  useEffect(() => {
-    jointNamesRef.current = jointNames;
-  }, [jointNames]);
 
   useEffect(() => {
     if (mode !== "live" || !ros || !window.ROSLIB) {
@@ -75,17 +100,16 @@ export default function useJointStates({ mode, ros, jointNames }) {
       setLastUpdateAt(receivedAt);
       const names = msg.name || [];
       const positions = msg.position || [];
-      // Only joints the model actually has are kept, but "the model has it" is
-      // asked of jointNames, not of the values already collected: in live mode the
-      // values start empty, so an "already present" test would reject every first
-      // sample. Anything else the message carries is ignored rather than shown.
-      const known = new Set(jointNamesRef.current);
-      // A joint counts as present only when it carried a usable position. A null
-      // or NaN entry is a joint the robot did NOT report: ROS often sends NaN as
-      // null over JSON, and counting it as present made the pose read "live" with
-      // a joint that has no value at all (review, 9 Dec).
+      // Membership is decided against the model's joint list, not against the
+      // previous value map: in live mode the map starts empty, so "already in
+      // next" would discard every first sample. Read through a ref because this
+      // callback is created once per (mode, ros) and the list arrives later.
+      const allowed = new Set(jointNamesRef.current);
+      // A joint is part of this sample only if the model has it and it carried a
+      // usable position. A null or NaN entry is a joint the robot did NOT report:
+      // ROS often sends NaN as null over JSON.
       const usable = (name, index) =>
-        known.has(name) && typeof positions[index] === "number" && Number.isFinite(positions[index]);
+        allowed.has(name) && typeof positions[index] === "number" && Number.isFinite(positions[index]);
 
       setValues((prev) => {
         const next = { ...prev };
@@ -94,6 +118,9 @@ export default function useJointStates({ mode, ros, jointNames }) {
         });
         return next;
       });
+      // Stamp only the joints this message carried, so a joint that stops being
+      // reported goes stale on its own age instead of borrowing another
+      // publisher's message.
       setTimestamps((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
