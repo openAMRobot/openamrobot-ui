@@ -171,4 +171,28 @@ describe("jointPoseState", () => {
     expect(state.status).toBe(POSE_PARTIAL);
     expect(state.missing).toEqual(["joint_b"]);
   });
+
+
+  it('is live when two publishers alternate partial messages that together cover all joints', () => {
+    const T0 = 1_800_000_000_000;
+    const expected = ['joint_a', 'joint_b', 'joint_c'];
+
+    const state = jointPoseState({
+      values: { joint_a: 0.1, joint_b: 0.2, joint_c: 0.3 },
+      timestamps: {
+        joint_a: T0 + 300,
+        joint_b: T0 + 300,
+        joint_c: T0 + 200,
+      },
+      liveConnected: true,
+      lastUpdateAt: T0 + 300,
+      expected,
+      now: T0 + 300,
+    });
+
+    expect(state.status).toBe(POSE_LIVE);
+    expect(state.missing).toEqual([]);
+    expect(state.ageMs).toBe(100);
+  });
+
 });
