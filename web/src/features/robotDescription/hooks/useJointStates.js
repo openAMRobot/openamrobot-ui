@@ -26,10 +26,6 @@ export default function useJointStates({ mode, ros, jointNames }) {
   // When each joint was last reported, separately. A single timestamp for the map
   // lets a partial message refresh joints it did not contain (review, 8 Dec).
   const [timestamps, setTimestamps] = useState({});
-  // The joints the most recent message actually carried. A merged value map alone
-  // cannot answer "is this joint in the current sample?", and answering that from
-  // the map is what let a partial message read as a complete pose.
-  const [sampleJoints, setSampleJoints] = useState([]);
   const topicRef = useRef(null);
   // Expected joint names for the subscription callback. A ref so that a new
   // jointNames array does not tear down and reopen the subscription.
@@ -98,7 +94,6 @@ export default function useJointStates({ mode, ros, jointNames }) {
         });
         return next;
       });
-      setSampleJoints(names.filter(usable));
       setTimestamps((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
@@ -116,7 +111,6 @@ export default function useJointStates({ mode, ros, jointNames }) {
       // panel shows a pose from before the outage as if it were current.
       setValues({});
       setTimestamps({});
-      setSampleJoints([]);
       setLastUpdateAt(null);
     };
   }, [mode, ros]);
@@ -140,5 +134,5 @@ export default function useJointStates({ mode, ros, jointNames }) {
     });
   }, [mode]);
 
-  return { values, timestamps, sampleJoints, setJointValue, resetJoints, liveConnected, lastUpdateAt };
+  return { values, timestamps, setJointValue, resetJoints, liveConnected, lastUpdateAt };
 }

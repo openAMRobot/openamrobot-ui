@@ -179,7 +179,7 @@ describe("useJointStates", () => {
     jest.setSystemTime(1_800_000_000_000);
 
     const Badge = () => {
-      const { values: v, timestamps, sampleJoints, liveConnected, lastUpdateAt } = useJointStates({
+      const { values: v, timestamps, liveConnected, lastUpdateAt } = useJointStates({
         mode: "live",
         ros: ROS,
         jointNames: JOINTS,
@@ -188,7 +188,6 @@ describe("useJointStates", () => {
       const state = jointPoseState({
         values: v,
         timestamps,
-        sampleJoints,
         liveConnected,
         lastUpdateAt,
         expected: JOINTS,
@@ -206,13 +205,14 @@ describe("useJointStates", () => {
     });
     expect(screen.getByTestId("badge").textContent).toBe("Pose live");
 
-    // One partial sample for joint 1 only, then silence.
+    // One partial sample for joint 1 only, then silence. Joint 2 is still inside
+    // the window, so the pose is live: with two publishers on /joint_states no
+    // single message carries every joint (review, 10 Dec).
     act(() => jest.advanceTimersByTime(300));
     act(() => {
       lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.15] });
     });
-    // joint 2 is still inside the window: the pose is partial, not live.
-    expect(screen.getByTestId("badge").textContent).toContain("Pose partial");
+    expect(screen.getByTestId("badge").textContent).toBe("Pose live");
 
     // Now the oldest joint passes the 1 s threshold with nothing arriving.
     act(() => jest.advanceTimersByTime(1200));
@@ -248,5 +248,44 @@ describe("useJointStates", () => {
       });
     });
     expect(values()).toEqual({ left_arm_joint_1: 1.0 });
+  });
+
+  it("is live when two publishers alternate partial messages", () => {
+    // The mock bringup: joint_state_broadcaster carries arms and lift, the wheel
+    // stub carries the base. Neither message covers the model, and the pose is
+    // still current because every joint has a fresh timestamp of its own.
+    jest.useFakeTimers();
+    jest.setSystemTime(1_800_000_000_000);
+
+    const Badge = () => {
+      const { values: v, timestamps, liveConnected, lastUpdateAt } = useJointStates({
+        mode: "live",
+        ros: ROS,
+        jointNames: JOINTS,
+      });
+      const now = useFreshnessNow(400);
+      const state = jointPoseState({
+        values: v,
+        timestamps,
+        liveConnected,
+        lastUpdateAt,
+        expected: JOINTS,
+        now,
+      });
+      return <span data-testid="badge">{poseLabel(state)}</span>;
+    };
+
+    render(<Badge />);
+    act(() => {
+      lastTopic.emit({ name: ["left_arm_joint_1"], position: [0.1] });
+    });
+    act(() => jest.advanceTimersByTime(100));
+    act(() => {
+      lastTopic.emit({ name: ["left_arm_joint_2"], position: [0.2] });
+    });
+
+    // Each message carried one joint; both are inside the window.
+    expect(screen.getByTestId("badge").textContent).toBe("Pose live");
+    jest.useRealTimers();
   });
 });

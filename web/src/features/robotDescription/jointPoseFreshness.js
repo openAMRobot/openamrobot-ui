@@ -31,7 +31,6 @@ export const FRESHNESS_TICK_MS = 400;
  * @param {boolean} input.liveConnected whether the subscription is open
  * @param {number|null} input.lastUpdateAt when the last message arrived (ms)
  * @param {object} [input.timestamps]  joint name -> when its own value arrived (ms)
- * @param {string[]} [input.sampleJoints] joints the most recent message carried
  * @param {string[]} input.expected    joints the model has
  * @param {number} [input.now]         injectable clock for tests
  * @returns {{status: string, missing: string[], ageMs: number|null}}
@@ -39,19 +38,17 @@ export const FRESHNESS_TICK_MS = 400;
 export function jointPoseState({
   values,
   timestamps,
-  sampleJoints,
   liveConnected,
   lastUpdateAt,
   expected = [],
   now = Date.now(),
 }) {
   const reported = Object.keys(values || {});
-  // A joint can be present in the merged map and still be absent from the sample
-  // just received; that is a partial pose, not a live one.
-  const inSample = sampleJoints ? new Set(sampleJoints) : null;
-  const missing = expected.filter((name) =>
-    inSample ? !inSample.has(name) : !reported.includes(name),
-  );
+  // Missing means "this joint has no value of its own", never "the last message
+  // did not mention it". With two publishers on /joint_states - the broadcaster for
+  // arms and lift, the wheel stub for the base - each message carries only its own
+  // joints, so coverage of one message says nothing about the pose (review, 10 Dec).
+  const missing = expected.filter((name) => !reported.includes(name));
 
   // Freshness is per joint. One timestamp for the whole map means a partial
   // message refreshes joints it never mentioned: send A and B, then A alone, and B
