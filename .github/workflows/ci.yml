@@ -6,6 +6,16 @@ on:
   pull_request:
 
 jobs:
+  conflict-markers:
+    name: Tracked text conflict markers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test conflict-marker rejection
+        run: python3 -m unittest discover -v -s scripts -p 'test_conflict_markers.py'
+      - name: Reject conflict markers in tracked text
+        run: python3 scripts/check_conflict_markers.py
+
   web:
     name: Web build & tests
     runs-on: ubuntu-latest
@@ -127,6 +137,8 @@ jobs:
       # but is a build type, not a rosdep key.
       - name: Install dependencies
         run: |
+          # Apply retries to apt-get update and apt calls made by rosdep.
+          printf '%s\n' 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-oamr-ci-retries
           apt-get update
           rosdep update --rosdistro jazzy
           rosdep install --from-paths ros2/src --ignore-src -y --rosdistro jazzy \
