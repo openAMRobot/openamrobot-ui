@@ -126,6 +126,9 @@ def _glob_params(allowlist):
 
 
 # Launch file for the web related components (Flask app, camera feed, ros communication)
+DEFAULT_BRIDGE_ADDRESS = "127.0.0.1"
+
+
 def generate_launch_description():
 
     config = PathJoinSubstitution([FindPackageShare("openamr_ui_package"), "param", "config.yaml"])
@@ -138,7 +141,13 @@ def generate_launch_description():
     package_root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
     flask_env = _load_env_file(os.path.join(package_root, ".env"))
 
-    actions = []
+    actions = [
+        DeclareLaunchArgument(
+            "bridge_address",
+            default_value=DEFAULT_BRIDGE_ADDRESS,
+            description="rosbridge bind address. Override only on an isolated trusted network.",
+        ),
+    ]
 
     # use_sim_time is passed in by ui.launch.py and handed to every node below,
     # so the UI's ROS side runs on the same clock as the platform (/clock in
@@ -247,7 +256,10 @@ def generate_launch_description():
                 executable="rosbridge_websocket",
                 name="rosbridge_websocket",
                 output="screen",
-                parameters=[config, sim_time, _glob_params(ROSBRIDGE_ALLOWLIST)],
+                parameters=[
+                    config, sim_time, _glob_params(ROSBRIDGE_ALLOWLIST),
+                    {"address": LaunchConfiguration("bridge_address")},
+                ],
             )
         )
     except PackageNotFoundError:
