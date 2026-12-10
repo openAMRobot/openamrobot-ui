@@ -36,7 +36,7 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
           <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
             {movableJoints.map((joint) => {
               const name = joint.urdfName || joint.name;
-              const value = jointValues[name];
+              const value = jointValues[name] ?? (readOnly ? undefined : 0);
               const isContinuous = joint.jointType === "continuous";
               const range = jointRange(joint);
               const min = range?.lower, max = range?.upper;
@@ -55,7 +55,7 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="truncate font-medium text-textWhiteHover">{name}</span>
                     <span className="flex-none font-[RobotoMono] text-[11px] text-themeTextGray">
-                      {jointPositionText(joint.jointType, value)}
+                      {readOnly && !finiteValue ? "UNKNOWN" : jointPositionText(joint.jointType, value)}
                     </span>
                   </div>
                   <input

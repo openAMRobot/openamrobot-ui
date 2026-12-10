@@ -529,3 +529,12 @@ histories. No dependencies or runtime contracts change. Camera/metadata work
 stays separate. Live Mode against the running rc.1 twin is NOT RUN and is now
 tracked by non-blocking issue #79; no container rebuild or simulation pass is
 claimed. Fresh head checks and owner review remain required; #55 stays draft.
+
+## #55 joint telemetry integration (10 December 2026)
+
+Integrated main at 8b50f1a after the UNKNOWN joint telemetry update. The
+combined-model sliders retain URDF bounds and prismatic units. Live Mode
+shows UNKNOWN for missing, invalid or expired positions and keeps fresh
+samples for joints that remain in the model after a refresh. Description Mode
+retains local edits and resets to model home positions. Robot runtime and
+installed-model validation remain separate.

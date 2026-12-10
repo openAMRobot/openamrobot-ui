@@ -1,7 +1,58 @@
 import React from "react";
-import {render,screen,fireEvent} from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
+
 import JointSliderPanel from "./JointSliderPanel";
+
+// ui#88: in Live mode a joint the robot has not reported must read UNKNOWN, not
+// 0.000 rad. Description mode keeps the zero fallback because there the value is
+// a slider position the operator owns.
+
+const ROBOT = {
+  joints: {
+    joint_a: { urdfName: "joint_a", jointType: "revolute", limit: { lower: -1, upper: 1 } },
+    joint_b: { urdfName: "joint_b", jointType: "revolute", limit: { lower: -1, upper: 1 } },
+  },
+};
+
+const renderPanel = (mode, jointValues) =>
+  render(
+    <JointSliderPanel
+      robot={ROBOT}
+      jointValues={jointValues}
+      mode={mode}
+      onSetJointValue={() => {}}
+      onReset={() => {}}
+      selected={null}
+      onSelect={() => {}}
+    />,
+  );
+
+describe("JointSliderPanel", () => {
+  it("shows UNKNOWN in live mode for joints that were not reported", () => {
+    renderPanel("live", { joint_a: 0.25 });
+
+    // The reported joint shows its value...
+    expect(screen.getByText(/0\.250 rad/)).toBeInTheDocument();
+    // ...and the unreported one does not show a number at all.
+    expect(screen.getByText("UNKNOWN")).toBeInTheDocument();
+    expect(screen.queryByText(/0\.000 rad/)).toBeNull();
+  });
+
+  it("shows UNKNOWN for every joint in live mode when no sample has arrived", () => {
+    renderPanel("live", {});
+    expect(screen.getAllByText("UNKNOWN")).toHaveLength(2);
+    expect(screen.queryByText(/rad /)).toBeNull();
+  });
+
+  it("keeps the zero fallback in description mode, where it is a slider position", () => {
+    renderPanel("description", {});
+    // Two joints, both at the slider's starting position - a real, owned value.
+    expect(screen.getAllByText(/0\.000 rad/)).toHaveLength(2);
+    expect(screen.queryByText("UNKNOWN")).toBeNull();
+  });
+});
+
 const robot={joints:{lift:{name:"lift",jointType:"prismatic",limit:{lower:0.02,upper:0.42}},arm:{name:"arm",jointType:"revolute",limit:{lower:-1,upper:1}}}};
 it("uses prismatic model bounds and disables all live edits",()=>{
  const change=jest.fn(); const {rerender}=render(<JointSliderPanel robot={robot} jointValues={{lift:0.2}} onSetJointValue={change} mode="description"/>);
@@ -9,7 +60,7 @@ it("uses prismatic model bounds and disables all live edits",()=>{
  expect(slider).toHaveAttribute("min","0.02");expect(slider).toHaveAttribute("max","0.42");expect(screen.getByText("0.200 m (200.0 mm)")).toBeInTheDocument();
  fireEvent.change(slider,{target:{value:"0.3"}});expect(change).toHaveBeenCalledWith("lift",0.3);
  rerender(<JointSliderPanel robot={robot} jointValues={{}} onSetJointValue={change} mode="live"/>);
- expect(slider).toBeDisabled();expect(screen.getAllByText("Unknown")).toHaveLength(2);
+ expect(slider).toBeDisabled();expect(screen.getAllByText("UNKNOWN")).toHaveLength(2);
 });
 
 it.each([4 * Math.PI, -4 * Math.PI])("does not warn about continuous wheel position %s outside the display window", (value) => {
