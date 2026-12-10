@@ -37,7 +37,13 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
           <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto">
             {movableJoints.map((joint) => {
               const name = joint.urdfName || joint.name;
-              const value = jointValues[name] ?? 0;
+              // Live mode must not invent a number: a joint the robot has not
+              // reported is UNKNOWN, not 0.000 rad. Description mode keeps the
+              // zero fallback because there the value is a slider position the
+              // operator owns. See ui#88.
+              const reported = jointValues[name];
+              const isUnknown = mode === "live" && reported === undefined;
+              const value = isUnknown ? 0 : reported ?? 0;
               const isContinuous = joint.jointType === "continuous";
               const min = isContinuous ? -Math.PI : joint.limit.lower;
               const max = isContinuous ? Math.PI : joint.limit.upper;
@@ -54,7 +60,7 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="truncate font-medium text-textWhiteHover">{name}</span>
                     <span className="flex-none font-[RobotoMono] text-[11px] text-themeTextGray">
-                      {value.toFixed(3)} rad ({toDeg(value).toFixed(1)}°)
+                      {isUnknown ? "UNKNOWN" : `${value.toFixed(3)} rad (${toDeg(value).toFixed(1)}°)`}
                     </span>
                   </div>
                   <input
