@@ -20,6 +20,12 @@ import { AppConfig } from "../../../shared/constants";
 export default function useJointStates({ mode, ros, jointNames }) {
   const [values, setValues] = useState({});
   const [liveConnected, setLiveConnected] = useState(false);
+  // Wall-clock of the last message actually received in live mode. Null means
+  // nothing has arrived yet - which is different from "arrived and is zero".
+  const [lastUpdateAt, setLastUpdateAt] = useState(null);
+  // When each joint was last reported, separately: one timestamp for the whole map
+  // lets a message about one publisher refresh another's joints (review, 8 Dec).
+  const [timestamps, setTimestamps] = useState({});
   const topicRef = useRef(null);
   // The subscription outlives the joint list: a page that restores live mode from
   // localStorage subscribes before the model manifest arrives, so the callback must
@@ -33,6 +39,12 @@ export default function useJointStates({ mode, ros, jointNames }) {
   useEffect(() => {
     const modeChanged = lastModeRef.current !== mode;
     lastModeRef.current = mode;
+    if (modeChanged) {
+      // Operator slider positions must not survive into live mode as telemetry,
+      // and live values must not survive into description mode as operator values.
+      setTimestamps({});
+      setLastUpdateAt(null);
+    }
     setValues((prev) => {
       // Live mode: keep only values the robot actually reported. Seeding zeros
       // here makes every joint look reported-as-zero, which is how a slider came
@@ -83,7 +95,9 @@ export default function useJointStates({ mode, ros, jointNames }) {
     topicRef.current = topic;
 
     topic.subscribe((msg) => {
+      const receivedAt = Date.now();
       setLiveConnected(true);
+      setLastUpdateAt(receivedAt);
       const names = msg.name || [];
       const positions = msg.position || [];
       // Membership is decided against the model's joint list, not against the
@@ -91,13 +105,26 @@ export default function useJointStates({ mode, ros, jointNames }) {
       // next" would discard every first sample. Read through a ref because this
       // callback is created once per (mode, ros) and the list arrives later.
       const allowed = new Set(jointNamesRef.current);
+      // A joint is part of this sample only if the model has it and it carried a
+      // usable position. A null or NaN entry is a joint the robot did NOT report:
+      // ROS often sends NaN as null over JSON.
+      const usable = (name, index) =>
+        allowed.has(name) && typeof positions[index] === "number" && Number.isFinite(positions[index]);
+
       setValues((prev) => {
         const next = { ...prev };
         names.forEach((name, index) => {
-          const position = positions[index];
-          if (allowed.has(name) && typeof position === "number" && Number.isFinite(position)) {
-            next[name] = position;
-          }
+          if (usable(name, index)) next[name] = positions[index];
+        });
+        return next;
+      });
+      // Stamp only the joints this message carried, so a joint that stops being
+      // reported goes stale on its own age instead of borrowing another
+      // publisher's message.
+      setTimestamps((prev) => {
+        const next = { ...prev };
+        names.forEach((name, index) => {
+          if (usable(name, index)) next[name] = receivedAt;
         });
         return next;
       });
@@ -107,6 +134,11 @@ export default function useJointStates({ mode, ros, jointNames }) {
       topic.unsubscribe();
       topicRef.current = null;
       setLiveConnected(false);
+      // Drop the values on teardown: keeping them across a reconnect is how a
+      // panel shows a pose from before the outage as if it were current.
+      setValues({});
+      setTimestamps({});
+      setLastUpdateAt(null);
     };
   }, [mode, ros]);
 
@@ -129,5 +161,5 @@ export default function useJointStates({ mode, ros, jointNames }) {
     });
   }, [mode]);
 
-  return { values, setJointValue, resetJoints, liveConnected };
+  return { values, timestamps, setJointValue, resetJoints, liveConnected, lastUpdateAt };
 }
