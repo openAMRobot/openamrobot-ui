@@ -49,6 +49,44 @@ export const STALE_AFTER_MS = {
   // safety_stop_gate_node republishes /safety/stop_lock at 20 Hz. Shared
   // with the command path (shared/motion/timing.js).
   stopLock: STOP_LOCK_STALE_AFTER_MS,
+  // /joint_states from the arm controllers, published per controller update at
+  // tens of Hz. One second is deliberately generous: a pose is a claim about a
+  // physical state, and a joint that stopped reporting is not "at its last
+  // value". Matched to the interim rule the Upper Body page shipped with
+  // (ui#86, jointPoseFreshness.js) so the two cannot disagree while that page
+  // still carries its own copy.
+  jointState: 1000,
+};
+
+/**
+ * One vocabulary for "is this source current?", shared by every consumer.
+ *
+ * Three states only, because they are the three an operator acts on: data that
+ * arrived and is current, data that arrived and is not, and data that has not
+ * arrived (or arrived invalid) at all. Anything finer belongs to the caller.
+ */
+export const SOURCE_FRESHNESS = Object.freeze({
+  LIVE: "live",
+  STALE: "stale",
+  UNKNOWN: "unknown",
+});
+
+/**
+ * @param {object} input
+ * @param {number|null} input.receivedAt when the last sample arrived (ms)
+ * @param {number} input.limitMs      staleness threshold for this source
+ * @param {number} input.nowMs        the clock to judge against
+ * @param {boolean} [input.invalid]   the last sample was structurally unusable
+ * @returns {"live"|"stale"|"unknown"}
+ */
+export const sourceFreshness = ({ receivedAt, limitMs, nowMs, invalid = false }) => {
+  if (receivedAt === null || receivedAt === undefined) return SOURCE_FRESHNESS.UNKNOWN;
+  if (!Number.isFinite(nowMs) || !Number.isFinite(limitMs)) return SOURCE_FRESHNESS.UNKNOWN;
+  // Invalid data is not stale - it is data we cannot use, which is a form of
+  // not knowing. Collapsing it into "stale" would let a panel show the last good
+  // value with a weaker warning.
+  if (invalid) return SOURCE_FRESHNESS.UNKNOWN;
+  return nowMs - receivedAt <= limitMs ? SOURCE_FRESHNESS.LIVE : SOURCE_FRESHNESS.STALE;
 };
 
 // Low battery for READY. Basis: S-01 initial battery policy "return at 25%
@@ -416,13 +454,17 @@ export const reduceReporting = (state, event, nowMs, wallMs = null) => {
   return { state: next, logs };
 };
 
+// These two are the same rule as sourceFreshness, kept for the existing call
+// sites and display strings. One implementation, so a threshold change cannot
+// apply to one consumer and not another.
 const fresh = (receivedAt, limit, nowMs) =>
-  receivedAt !== null && Number.isFinite(nowMs) && nowMs - receivedAt <= limit;
+  sourceFreshness({ receivedAt, limitMs: limit, nowMs }) === SOURCE_FRESHNESS.LIVE;
 
 const freshness = (receivedAt, limit, nowMs, invalid) => {
-  if (receivedAt === null) return "No data";
-  if (invalid) return "Invalid";
-  return fresh(receivedAt, limit, nowMs) ? "Fresh" : "Stale";
+  const state = sourceFreshness({ receivedAt, limitMs: limit, nowMs, invalid });
+  if (state === SOURCE_FRESHNESS.LIVE) return "Fresh";
+  if (state === SOURCE_FRESHNESS.STALE) return "Stale";
+  return receivedAt === null || receivedAt === undefined ? "No data" : "Invalid";
 };
 
 const DIAG_LEVEL = { OK: 0, WARN: 1, ERROR: 2, STALE: 3 };
