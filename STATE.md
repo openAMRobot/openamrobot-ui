@@ -410,3 +410,15 @@ The ROS dependency install raises apt's default of 3 retries to 5 in the CI cont
 ## README contributor box (7 December 2026)
 
 Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
+
+## Proposed PR 2 telemetry fixture (30 November 2026)
+
+Prepared from main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 using the prior
+local PR 2/3 preparation. This draft contains only read-only synthetic
+telemetry/readiness UI and its separate loopback preview; production routes,
+Config/Demo Mode, backend/ROS callers and command paths are unchanged.
+Missing/stale/disconnected values stay unknown; explicit fixture labels avoid
+claiming readiness or physical data. Existing toolchain dependencies are reused.
+CI adds state controls and isolated browser checks with retained evidence.
+Owner adoption and approved producer/runtime contracts are required before
+production integration. It does not establish robot or safety acceptance.
