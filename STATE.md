@@ -410,3 +410,13 @@ The ROS dependency install raises apt's default of 3 retries to 5 in the CI cont
 ## README contributor box (7 December 2026)
 
 Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
+
+### Proposed post-rc.1 twin profile (follow-up to #62)
+
+- Base is main at `632d2725e5c15f6e94ad9846c3f66ef7253f1f30`, including
+  #64 and #74. Twin CI pins the merged platform #90 revision.
+- The main allowlist guard covers the twin policy. The twin keeps the
+  narrower permissions and loopback default.
+- The opt-in workflow verifies the served production bundle with the #74
+  comparator and exercises the Map route without requiring Reporting Mode.
+- Current-head Gazebo and browser evidence is pending a hosted run.
