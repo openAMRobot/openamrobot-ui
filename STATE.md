@@ -445,3 +445,11 @@ is changed by this integration. An intermediate merge committed STATE conflict
 markers after a shell continued past a failed validation; this follow-up
 removes all three markers and preserves both complete sections. Fresh final-
 head checks are required; intermediate merge results are not acceptance.
+
+### Proposed operator status review (follow-up to #62)
+
+- The Map preview at `/?operatorStatus=1` renders the shared Reporting
+  view from #54. It uses the same freshness, readiness and software-stop
+  state labels as Reporting Mode. Both views accept NavigationStatus v1 and v2.
+- Operator UI rollout is pending owner review. The preview does not change
+  motion commands or subscribe directly to ROS.
