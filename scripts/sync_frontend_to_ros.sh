@@ -12,6 +12,10 @@ if [ ! -f "${WEB_BUILD_DIR}/index.html" ]; then
   exit 1
 fi
 
+BUILD_COMMIT="${OPENAMR_UI_COMMIT:-$(git -C "${REPO_ROOT}" rev-parse HEAD)}"
+python3 "${REPO_ROOT}/scripts/check_frontend_bundle.py" \
+  --expected "${WEB_BUILD_DIR}" --stamp-commit "${BUILD_COMMIT}"
+
 mkdir -p "${ROS_APP_DIR}"
 
 echo "[sync] Cleaning existing ROS package React build..."

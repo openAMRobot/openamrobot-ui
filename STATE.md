@@ -410,3 +410,10 @@ The ROS dependency install raises apt's default of 3 retries to 5 in the CI cont
 ## README contributor box (7 December 2026)
 
 Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
+
+### Proposed runtime frontend verification (follow-up to #62)
+
+- Sync stamps the fully built frontend with its source revision and content digest.
+- The SPA returns 503 when the installed payload differs from the stamped build.
+  The runtime endpoint reports the same complete payload digest as the #74 comparison.
+- Local proof is through pure file and digest tests. Installed ROS remains a CI check.
