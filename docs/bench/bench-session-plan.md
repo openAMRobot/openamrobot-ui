@@ -7,6 +7,10 @@ impression. Ordered by what would hurt most if it were wrong.
 Every test has: what to do, what makes it pass, and where to write the result. If a test fails, it fails;
 file it with the evidence and move on. Do not re-run a failing test until it looks better.
 
+Tests 4, 5 and 6 are written against `main` as of 11 Dec, which contains the freshness work of #86
+(per-joint timestamps, `partial` as its own state, dimming on a non-current pose) and #87. They therefore
+exercise shipped behaviour rather than a branch: a failure in one of them is a defect, not a stale build.
+
 ## 0. Before the robot moves
 
 - Wheels **off the ground** for tests 1–3 and 6. On the ground from test 4.
