@@ -102,6 +102,9 @@ WEB_APP_USES = {
     'CHARGE_STATION_CONNECTED': {'sub'},
     'NAV_DATA_RESP_TOPIC': {'sub'},
     'JOINT_STATES_TOPIC': {'sub'},
+    # Reporting Mode (shared/reporting/reportingSource.js), subscribe only.
+    'NAVIGATION_STATUS_TOPIC': {'sub'},
+    'DIAGNOSTICS_TOPIC': {'sub'},
     'STOP_LOCK_ENGAGE_SERVICE': {'srv'},
     'STOP_LOCK_RELEASE_SERVICE': {'srv'},
     'NAV_CANCEL_GOAL_SERVICE': {'srv'},
