@@ -3,6 +3,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 import useJointStates from "./useJointStates";
+import { jointPoseState, poseLabel, useFreshnessNow } from "../jointPoseFreshness";
 import JointSliderPanel from "../components/JointSliderPanel";
 
 // The hook is where the defect actually lived: it seeded 0 for every joint in
@@ -161,5 +162,82 @@ describe("JointSliderPanel through the hook", () => {
     expect(result.current.values).toEqual({});
 
     delete window.ROSLIB;
+  });
+});
+
+describe("useJointStates freshness", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const mount = (names = JOINTS) => {
+    const roslib = makeRoslib();
+    window.ROSLIB = roslib.ROSLIB;
+    const hook = renderHook(() => useJointStates({ mode: "live", ros: ROS, jointNames: names }));
+    return { roslib, ...hook };
+  };
+
+  it("stamps only the joints a message carried", () => {
+    jest.setSystemTime(1_800_000_000_000);
+    const T0 = Date.now();
+    const { roslib, result } = mount();
+
+    act(() => roslib.topics[0].callback({ name: JOINTS, position: [0.1, 0.2] }));
+    expect(result.current.timestamps).toEqual({ joint_a: T0, joint_b: T0 });
+
+    act(() => jest.advanceTimersByTime(600));
+    act(() => roslib.topics[0].callback({ name: ["joint_a"], position: [0.15] }));
+    expect(result.current.timestamps.joint_a).toBe(T0 + 600);
+    expect(result.current.timestamps.joint_b).toBe(T0);
+  });
+
+  it("does not count a joint as reported when its position is null or NaN", () => {
+    const { roslib, result } = mount();
+    act(() => roslib.topics[0].callback({ name: JOINTS, position: [1.0, null] }));
+    expect(result.current.values).toEqual({ joint_a: 1.0 });
+    expect(result.current.timestamps).not.toHaveProperty("joint_b");
+  });
+
+  it("leaves the omitted joint stale after full -> partial A -> partial B", () => {
+    jest.setSystemTime(1_800_000_000_000);
+    const { roslib, result } = mount();
+
+    act(() => roslib.topics[0].callback({ name: JOINTS, position: [0.1, 0.2] }));
+    act(() => jest.advanceTimersByTime(100));
+    act(() => roslib.topics[0].callback({ name: ["joint_a"], position: [0.15] }));
+    act(() => jest.advanceTimersByTime(1200));
+    act(() => roslib.topics[0].callback({ name: ["joint_b"], position: [0.25] }));
+
+    const state = jointPoseState({
+      values: result.current.values,
+      timestamps: result.current.timestamps,
+      liveConnected: result.current.liveConnected,
+      lastUpdateAt: result.current.lastUpdateAt,
+      expected: JOINTS,
+      now: Date.now(),
+    });
+    expect(state.status).toBe("stale");
+    expect(state.ageMs).toBe(1200);
+  });
+
+  it("is live when two publishers alternate partial messages", () => {
+    // The mock bringup: joint_state_broadcaster carries arms and lift, the wheel
+    // stub carries the base. No single message covers the model.
+    jest.setSystemTime(1_800_000_000_000);
+    const { roslib, result } = mount();
+
+    act(() => roslib.topics[0].callback({ name: ["joint_a"], position: [0.1] }));
+    act(() => jest.advanceTimersByTime(100));
+    act(() => roslib.topics[0].callback({ name: ["joint_b"], position: [0.2] }));
+
+    const state = jointPoseState({
+      values: result.current.values,
+      timestamps: result.current.timestamps,
+      liveConnected: result.current.liveConnected,
+      lastUpdateAt: result.current.lastUpdateAt,
+      expected: JOINTS,
+      now: Date.now(),
+    });
+    expect(state.status).toBe("live");
+    expect(state.missing).toEqual([]);
   });
 });

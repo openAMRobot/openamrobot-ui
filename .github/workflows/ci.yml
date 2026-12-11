@@ -209,6 +209,10 @@ jobs:
 
   links:
     name: Markdown link check
+    # The token below is only used to authenticate github.com requests; the job
+    # never writes. Without this block it inherits the repository default.
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -219,7 +223,14 @@ jobs:
       # Exclude loopback/private hosts, unsupported schemes, POST-only APIs
       # and the placeholder release URL.
       - name: Check links
-        uses: lycheeverse/lychee-action@v2
+        # Pinned to the v2 commit rather than the moving tag, because this action
+        # now receives a token (review on #87).
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
+        # Authenticated github.com requests. Unauthenticated ones get 503 from GitHub's
+        # own rate limiting, which failed this job twice on links that are fine - the
+        # strict --accept list is correct and should stay strict.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: >-
             --no-progress
