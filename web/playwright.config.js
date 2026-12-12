@@ -8,7 +8,7 @@ module.exports = defineConfig({
   testDir: "./e2e",
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: "list",
+  reporter: [["list"], ["junit", { outputFile: "test-results/browser-junit.xml" }]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     // Lets a machine with a preinstalled Chromium run the test without

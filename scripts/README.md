@@ -120,3 +120,25 @@ bash scripts/add_feature_tour_voiceover.sh \
 
 It updates the same narrated-video and audio-only outputs listed above while
 leaving the silent feature tour unchanged.
+
+## Frontend drift guard
+
+After a fresh frontend build, sync is mandatory before building/launching ROS.
+`build_ros.sh` validates the staged and installed payloads against `web/build`.
+It currently targets the existing isolated install layout.
+
+```bash
+python3 -m unittest discover -v -s scripts -p 'test_frontend_bundle.py'
+python3 scripts/check_frontend_bundle.py --expected web/build \
+  --actual ros2/src/openamr_ui_package/openamr_ui_package/static/app
+```
+
+`check_served_frontend.py` is a read-only installed-Flask test-client probe,
+used after sourcing the ROS overlay; it starts neither a ROS node nor an HTTP
+server. `probe_frontend_bundle.py` is a CI fault control: it temporarily changes,
+removes and adds an installed asset, requires rejection, then restores the
+original bundle. Run that fault control only on a disposable test install.
+
+No generated bundle should be committed. CI passes the same-run frontend
+artifact to ROS rather than rebuilding it with another environment or copying
+an old checked-in bundle. Receipts are retained as workflow artifacts.
