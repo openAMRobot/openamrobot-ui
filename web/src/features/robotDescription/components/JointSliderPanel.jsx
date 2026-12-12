@@ -54,7 +54,13 @@ const JointSliderPanel = ({ robot, jointValues, onSetJointValue, onReset, mode, 
                 >
                   <div className="flex items-center justify-between gap-2 text-[12px]">
                     <span className="truncate font-medium text-textWhiteHover">{name}</span>
-                    <span className="flex-none font-[RobotoMono] text-[11px] text-themeTextGray">
+                    {/* The reading itself: measured in Live Mode, the local slider position in
+                        Description Mode. The limit labels below are separate elements. */}
+                    <span
+                      data-testid={`joint-value-${name}`}
+                      data-value-source={readOnly ? "measured" : "local"}
+                      className="flex-none font-[RobotoMono] text-[11px] text-themeTextGray"
+                    >
                       {readOnly && !finiteValue ? "UNKNOWN" : jointPositionText(joint.jointType, value)}
                     </span>
                   </div>

@@ -33,16 +33,23 @@ describe("JointSliderPanel", () => {
     renderPanel("live", { joint_a: 0.25 });
 
     // The reported joint shows its value...
-    expect(screen.getByText(/0\.250 rad/)).toBeInTheDocument();
+    expect(screen.getByTestId("joint-value-joint_a")).toHaveTextContent(/0\.250 rad/);
     // ...and the unreported one does not show a number at all.
-    expect(screen.getByText("UNKNOWN")).toBeInTheDocument();
+    expect(screen.getByTestId("joint-value-joint_b")).toHaveTextContent(/^UNKNOWN$/);
     expect(screen.queryByText(/0\.000 rad/)).toBeNull();
   });
 
   it("shows UNKNOWN for every joint in live mode when no sample has arrived", () => {
     renderPanel("live", {});
     expect(screen.getAllByText("UNKNOWN")).toHaveLength(2);
-    expect(screen.queryByText(/rad /)).toBeNull();
+    // Scoped to the measured-value element: the URDF limit labels ("-1.000 rad (...)")
+    // are model limits, not readings, and must not be read as a value.
+    ["joint_a", "joint_b"].forEach((name) => {
+      const reading = screen.getByTestId(`joint-value-${name}`);
+      expect(reading).toHaveAttribute("data-value-source", "measured");
+      expect(reading).toHaveTextContent(/^UNKNOWN$/);
+      expect(reading.textContent).not.toMatch(/rad/);
+    });
   });
 
   it("keeps the zero fallback in description mode, where it is a slider position", () => {

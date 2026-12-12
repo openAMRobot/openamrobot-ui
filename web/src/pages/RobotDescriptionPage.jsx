@@ -15,6 +15,7 @@ import DisplayLayerControls from "../features/robotDescription/components/Displa
 import ModelLoadStatus from "../features/robotDescription/components/ModelLoadStatus";
 import DescriptionModeBanner from "../features/robotDescription/components/DescriptionModeBanner";
 import { localHome } from "../features/robotDescription/jointPresentation";
+import { currentJointValues, useFreshnessNow } from "../features/robotDescription/jointPoseFreshness";
 import useRobotDescriptionTopic from "../features/upperBody/hooks/useRobotDescriptionTopic";
 import useUpperBodyJointStates from "../features/upperBody/hooks/useUpperBodyJointStates";
 import CandidateModelBanner from "../features/upperBody/components/CandidateModelBanner";
@@ -125,11 +126,25 @@ const RobotDescriptionPage = () => {
   const homeValues = useMemo(() => Object.fromEntries(Object.values(robot?.joints || {}).filter((j) => j.jointType !== "fixed").map((j) => [j.urdfName || j.name, localHome(j)])), [robot]);
 
   const {
-    values: jointValues,
+    values: hookValues,
+    timestamps: jointTimestamps,
     setJointValue,
     resetJoints,
     liveConnected,
   } = useJointStates({ mode, ros, jointNames: movableJointNames, homeValues });
+
+  // Live Mode shows a joint only while its own sample is current; an expired one is
+  // UNKNOWN and is not applied to the scene. Description Mode values are local.
+  const freshnessNow = useFreshnessNow();
+  const liveValues = useMemo(
+    () => currentJointValues({ values: hookValues, timestamps: jointTimestamps, liveConnected, now: freshnessNow }),
+    [hookValues, jointTimestamps, liveConnected, freshnessNow],
+  );
+  const liveKey = JSON.stringify(liveValues);
+  // Keep the object identity while the current set is unchanged, so the scene is not
+  // re-posed on every freshness tick.
+  const stableLiveValues = useMemo(() => JSON.parse(liveKey), [liveKey]);
+  const jointValues = mode === "live" ? stableLiveValues : hookValues;
 
   useEffect(() => {
     applyJointValuesToScene(jointValues);

@@ -411,6 +411,12 @@ The ROS dependency install raises apt's default of 3 retries to 5 in the CI cont
 
 Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
 
+## Proposed #70 gripper convention
+
+The UI constants and documentation mirror the corrected per-side MoveIt named states from upperbody #66. No UI command or telemetry consumer is added.
+
+The convention guide cross-links the simulator proposal in upperbody #152 and records the tolerance requirement for future measured-state consumers.
+
 ## #55 combined-model preparation (28 November 2026, Proposed)
 
 Integrated UI main def54951c4c9b0389f7edb84586162103b577d70 (#64) into the
@@ -538,3 +544,21 @@ shows UNKNOWN for missing, invalid or expired positions and keeps fresh
 samples for joints that remain in the model after a refresh. Description Mode
 retains local edits and resets to model home positions. Robot runtime and
 installed-model validation remain separate.
+
+## #55 merge of main e3fe82f (12 December 2026)
+
+Merged main at `e3fe82f` (#86 Upper Body page, #87, #83). `useJointStates.js`
+is main's hook (per-joint timestamps, values only from received messages,
+UNKNOWN when nothing arrived, mode-change reset, no zero seeding) with what
+#55 needs for the combined model: `homeValues` for Description Mode (start and
+reset at the model's home pose; a new model starts at its own home pose), local
+edits only as finite positions of joints in the current list, late callbacks
+ignored, values dropped on rosbridge close and the topic subscribed again on
+reconnect, and no position taken from a message whose position array is
+non-empty but not as long as its names. The PR's separate per-joint freshness
+tracker in this hook is removed; the Robot Description page shows a live value
+only while main's per-joint timestamp is within `JOINT_STALE_AFTER_MS`
+(`currentJointValues` in `jointPoseFreshness.js`). The Upper Body panels keep
+`jointGroupFreshness.js`. The slider reading has a test id, so the UNKNOWN
+tests read the value element and not the URDF limit labels. Evidence: Jest
+and the Playwright route smoke test (Demo Mode); no robot or simulation run.
