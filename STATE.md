@@ -46,6 +46,9 @@ ZX80 or on a robot.
   check (Nikolai).
 - Evidence: unit tests (pure and rclpy); one local run against real
   nav2_map_server and map_saver_server with a temporary map folder.
+- 12 Dec 2026: main `e3fe82f` merged into the branch (no conflict); marked
+  ready for review. #52 builds on this branch and adds the launch-file
+  regression test; the legacy launch files stay until #52.
 
 ### B2 `ui/remove-legacy-launch` (part of #32)
 
