@@ -29,6 +29,19 @@ Where this plan and the bench pack differ, **the bench pack wins and this plan i
 preflight checks, named operator and observer, independent battery-power removal, written session approval and
 exclusion zones all come from the pack, not from here.
 
+### What a hardware session can contain today
+
+| Runs on hardware now | Twin only until an L5 approval exists |
+|---|---|
+| A1–A4 (nothing moves), S1 is the twin equivalent | S2–S6 — click-to-goal, cancel, blocked goal, stop/Resume rehearsal, link loss |
+| B1–B3 — stop lock and Resume, manual drive, reverse clamp with the wheels up | C2–C5 — the same navigation tests on the floor |
+| C1 — killing the stream while the robot stands still | C6, C7 — start pose from the UI, link loss while moving |
+| N1, N2, N5, N6 — lidar start count, `set_initial_pose`, the bag, CPU room | N3, N4 — in-place rotation and odometry against a tape |
+
+That is roughly half the plan on hardware and the other half in simulation. Scheduling a full hardware session
+against all twenty-six tests would produce a page of `NOT RUN` rows, which is why the split is stated here rather
+than discovered on the day.
+
 ### Approved scope, as confirmed by Evans on 12 Dec
 
 | Activity | Scope | Conditions |
