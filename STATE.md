@@ -3,8 +3,8 @@
 Working state of this repository for contributors and agents. Read it before
 starting work; update it in the same pull request (AGENTS.md, Decisions).
 
-Last updated: 10 Nov 2026, base `main` at
-`51b4af38d6b7eeb260610e8ab2ebde0a340beea9` (#48 merged). The B items below
+Last updated: 12 Dec 2026, base `main` at
+`e3fe82f4819b812b25a4d1f66c5ff57a87462c8b` (#83 gripper convention merged). The B items below
 were written against `main` at `0ca798b424cadbb77d6791f5298bb4f7e0f37a89`.
 
 This file covers the backend and process items for v2.0.0-rc.1 listed

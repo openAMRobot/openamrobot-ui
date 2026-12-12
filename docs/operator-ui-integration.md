@@ -6,13 +6,15 @@ and no one should read this as a change to it.
 
 ---
 
-## 1. UI inventory as of 4 December 2026
+## 1. UI inventory as of 12 December 2026
 
-Snapshot against UI main `632d2725`. The date applies to every row below.
+Snapshot against UI main `e3fe82f4`. The date applies to every row below.
 
-| Stack or area | PRs | State on 4 December |
+| Stack or area | PRs | State on 12 December |
 |---|---|---|
 | Command path and CI | #50, #48 | Merged into main |
+| Link check robustness | #87 | Merged with GitHub authentication, no more 503 errors |
+| Gripper semantics alignment | #83 | Merged. UI constants mirror corrected per-side MoveIt named states from upperbody #66 |
 | No UI-launched navigation | #40, #52 | Open drafts, foundation before cleanup |
 | Maps and data directory | #47, #53 | Open drafts, base before shared volume |
 | Reporting Mode | #54, #61 | Open drafts, align the base before updating the fork follow-up |
@@ -20,10 +22,10 @@ Snapshot against UI main `632d2725`. The date applies to every row below.
 | Twin and runtime follow-ups | #80, #81, #82 | Open drafts for twin launch, runtime bundle verification, and shared status preview |
 | Original twin stack and integration candidate | #62, #56 | Closed. #80/#81/#82 supersede #62. #56 was a test artifact |
 | Upper Body models and camera | #55, #72 | #55 is an open draft for model resources and visualization. #72's camera-only work is merged |
-| Upper Body page | #86 (RC2-U05a) | Open, non-draft, CI green. The Monitor and Operate tabs show UNKNOWN until inputs are approved |
-| Upper Body fixtures and gripper | #76, #77, #83 | Open drafts. #77 stacks on #76. #83 proposes the gripper convention |
+| Upper Body page | #86 (RC2-U05a) | Merged. The Monitor and Operate tabs show UNKNOWN until inputs are approved |
+| Upper Body fixtures | #76, #77 | Open drafts. #77 stacks on #76. Fixture behavior established; production inputs await approval |
 | Production bridge binding | #84 (issue #71) | Open draft. Default decision remains with the software lead |
-| CI maintenance | #78, #85, #87 | #78 and #85 are drafts. #87 is open with passing CI |
+| CI maintenance | #78, #85 | #78 and #85 are drafts; #87 is merged |
 | Independent proposals | #41 #42 #43 #44 #45 #46 #49 #51 #58 | Open drafts |
 
 Interfaces #38 (I8), #31 (status and stop scope), #42 (C9 units), and #36 (A3/I1 manipulation)
@@ -33,11 +35,8 @@ published rc.1 Digital Twin installation references.
 The original eighteen drafts were written before the bridge and canonical interface decisions were
 settled. Bridge policy is now on main. Interface acceptance and versioning still precede consumers.
 
-**Main link check.** The checked main run reported GitHub HTTP 503 responses. #87 proposes passing
-the workflow token to lychee and has green CI. Its change has yet to land on main. Keep the existing
-link acceptance policy and confirm a passing main run after merge.
-[Main run](https://github.com/openAMRobot/openamrobot-ui/actions/runs/46647806215) ?
-[#87 run](https://github.com/openAMRobot/openamrobot-ui/actions/runs/47396412126)
+**Main link check resolved.** #87 merged the workflow token passing to lychee, eliminating GitHub HTTP 503 errors.
+Main CI is now passing consistently.
 
 ## 2. Alex's constraints, restated as tests
 
