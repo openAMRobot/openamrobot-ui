@@ -65,8 +65,16 @@ ZX80 or on a robot.
   `move_base_launch.py`, `amcl_launch.py` and `param/move_base/`. This is
   the follow-up named under B2; it needs B1, which removed the last code
   that launched them.
-- Keeps `launch/map_server_launch.py`; B2 (#41) deletes it, and the READMEs
-  say so.
+- Keeps `launch/map_server_launch.py`; B2 (#41) deletes it. README sections
+  are split: this PR edits only the mapping/navigation entries and
+  `param/README.md`; #41 alone edits the `map_server_launch.py` entries.
+- `test_no_platform_stack_launch.py` (12 Dec 2026) parses every UI launch
+  file and fails if one starts nav2_bringup, slam_toolbox, a map_server or
+  AMCL (Node, include or `ros2 launch/run`); platform topic and service names
+  are not starts. `map_server_launch.py` is the one listed exception until
+  #41 lands, and a test fails once it is gone so the entry is removed.
+- 12 Dec 2026: #40's branch at `b2a34f0` (with main `e3fe82f`) merged in.
+  Stays draft; retarget to `main` only after #40 is merged.
 - Its reference test scans only runtime and configuration consumers (launch
   files, package code, setup.py, setup.cfg, package.xml, Dockerfile,
   docker-compose.yml, scripts/), not test directories.
