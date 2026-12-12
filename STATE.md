@@ -410,3 +410,9 @@ The ROS dependency install raises apt's default of 3 retries to 5 in the CI cont
 ## README contributor box (7 December 2026)
 
 Adds a short "Join the team" box near the top of README.md (Operator UI track, good first issues, links to botshare.ai/contribute and the contributing guide). Documentation only; no UI, ROS interface, dependency or CI change.
+
+## Proposed #70 gripper convention
+
+The UI constants and documentation mirror the corrected per-side MoveIt named states from upperbody #66. No UI command or telemetry consumer is added.
+
+The convention guide cross-links the simulator proposal in upperbody #152 and records the tolerance requirement for future measured-state consumers.
