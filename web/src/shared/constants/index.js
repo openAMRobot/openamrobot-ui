@@ -61,6 +61,9 @@ export const AppConfig = {
 
   // Robot Description page — Live Mode joint telemetry (sensor_msgs/JointState)
   JOINT_STATES_TOPIC: "/joint_states",
+  // robot_state_publisher's robot_description (std_msgs/String), subscribed
+  // read-only so the page can show the model the robot itself publishes.
+  ROBOT_DESCRIPTION_TOPIC: "/robot_description",
 
   // Route editor: file/waypoint exchange with openamr_ui_package's folders_handler node
   NAV_DATA_REQ_TOPIC: "/nav_data_req",

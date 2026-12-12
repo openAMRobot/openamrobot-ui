@@ -113,9 +113,13 @@ describe("JointSliderPanel through the hook", () => {
 
     render(<Probe />);
     expect(screen.getByText("UNKNOWN")).toBeInTheDocument();
-    // The negative assertion: no value reading at all. "rad (" is the value format
-    // (3 dp plus degrees); the limit labels below the slider use "rad" alone.
-    expect(screen.queryByText(/rad \(/)).toBeNull();
+    // The negative assertion, scoped to the measured-value element: no reading at
+    // all. The limit labels below the slider are printed in the same "rad (deg)"
+    // format, so a page-wide query would read a model limit as a value.
+    const reading = screen.getByTestId("joint-value-joint_a");
+    expect(reading).toHaveAttribute("data-value-source", "measured");
+    expect(reading).toHaveTextContent(/^UNKNOWN$/);
+    expect(reading.textContent).not.toMatch(/rad/);
     expect(screen.queryByText(/0\.000 rad/)).toBeNull();
   });
 
