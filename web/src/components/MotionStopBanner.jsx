@@ -85,7 +85,7 @@ const MotionStopBanner = () => {
           onClick={() => setConfirming(true)}
           disabled={Boolean(resumeBlockedReason)}
           title={resumeBlockedReason || "Release the software stop lock"}
-          className="rounded-lg border border-statusGreen px-3 py-1.5 text-xs font-semibold text-statusGreen hover:bg-statusGreen hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-lg border border-statusGreen px-3 py-1.5 text-xs font-semibold text-statusGreen hover:bg-statusGreenSolid hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           Resume
         </button>
@@ -118,7 +118,7 @@ const MotionStopBanner = () => {
               <button
                 type="button"
                 onClick={confirmResume}
-                className="rounded-lg border border-statusGreen bg-statusGreen px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded-lg border border-statusGreen bg-statusGreenSolid px-3 py-1.5 text-xs font-semibold text-white"
               >
                 Confirm resume
               </button>

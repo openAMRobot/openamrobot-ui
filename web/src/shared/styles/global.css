@@ -29,10 +29,14 @@
   --color-text-white-active: 58 55 68;
 
   /* Status */
-  --color-status-green: 22 163 74;
-  --color-status-red: 220 38 38;
-  --color-status-yellow: 217 119 6;
-  --color-status-blue: 37 99 235;
+  --color-status-green: 16 101 50;
+  --color-status-red: 174 28 40;
+  --color-status-yellow: 136 73 3;
+  --color-status-blue: 24 77 175;
+
+  /* Solid status surfaces pair with white labels in both themes. */
+  --color-status-green-solid: 16 101 50;
+  --color-status-red-solid: 174 28 40;
 
   /* Page gradient */
   --app-gradient: radial-gradient(
@@ -96,7 +100,7 @@
 
   /* Status */
   --color-status-green: 85 200 120;
-  --color-status-red: 224 82 82;
+  --color-status-red: 248 111 111;
   --color-status-yellow: 229 163 61;
   --color-status-blue: 56 189 248; /* aliases technical-cyan — info states here are model/telemetry-technical, not generic */
 

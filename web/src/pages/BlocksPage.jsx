@@ -847,7 +847,7 @@ const BlocksPage = () => {
           <button
             onClick={stopPlan}
             disabled={!running && rosStatus !== "connected"}
-            className="rounded-lg border border-statusRed px-3 py-2 font-semibold text-statusRed transition-colors hover:bg-statusRed hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-lg border border-statusRed px-3 py-2 font-semibold text-statusRed transition-colors hover:bg-statusRedSolid hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             Stop
           </button>
@@ -957,7 +957,7 @@ const BlocksPage = () => {
               <button
                 onClick={clearRunHistory}
                 disabled={historyLoading || runHistory.length === 0}
-                className="rounded border border-statusRed px-2 py-1 font-[RobotoMono] text-[10px] text-statusRed hover:bg-statusRed hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded border border-statusRed px-2 py-1 font-[RobotoMono] text-[10px] text-statusRed hover:bg-statusRedSolid hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Clear
               </button>
@@ -1064,7 +1064,7 @@ const BlocksPage = () => {
             <button
               onClick={deleteBackendWorkspace}
               disabled={!selectedProgram || programsLoading}
-              className="rounded-lg border border-statusRed bg-bgCard py-2 font-semibold text-statusRed hover:bg-statusRed hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-statusRed bg-bgCard py-2 font-semibold text-statusRed hover:bg-statusRedSolid hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               Delete
             </button>
@@ -1150,7 +1150,7 @@ const BlocksPage = () => {
             <button
               onClick={deleteBackendLocation}
               disabled={!selectedLocation || locationsLoading}
-              className="rounded-lg border border-statusRed bg-bgCard py-2 font-semibold text-statusRed hover:bg-statusRed hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-statusRed bg-bgCard py-2 font-semibold text-statusRed hover:bg-statusRedSolid hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               Delete
             </button>

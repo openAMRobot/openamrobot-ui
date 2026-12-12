@@ -35,6 +35,8 @@ module.exports = {
         statusGreen:     "rgb(var(--color-status-green)  / <alpha-value>)",
         statusRed:       "rgb(var(--color-status-red)    / <alpha-value>)",
         statusYellow:    "rgb(var(--color-status-yellow) / <alpha-value>)",
+        statusGreenSolid: "rgb(var(--color-status-green-solid) / <alpha-value>)",
+        statusRedSolid:   "rgb(var(--color-status-red-solid) / <alpha-value>)",
         statusBlue:      "rgb(var(--color-status-blue)   / <alpha-value>)",
       },
     },

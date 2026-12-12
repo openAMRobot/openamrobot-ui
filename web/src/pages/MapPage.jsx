@@ -463,7 +463,7 @@ const MapPage = () => {
               <button
                 onClick={emergencyStop}
                 title="Stop (software): engages the platform stop lock and cancels active goals. This is not the hardwired E-stop."
-                className="mt-1 shrink-0 rounded-lg border-2 border-statusRed bg-statusRed/10 px-2 py-1 font-[RobotoMono] text-[10px] font-bold leading-none text-statusRed transition-colors hover:bg-statusRed hover:text-white"
+                className="mt-1 shrink-0 rounded-lg border-2 border-statusRed bg-statusRed/10 px-2 py-1 font-[RobotoMono] text-[10px] font-bold leading-none text-statusRed transition-colors hover:bg-statusRedSolid hover:text-white"
               >
                 Stop (software)
               </button>
@@ -604,7 +604,7 @@ const MapPage = () => {
                 {queueExecuting ? (
                   <button
                     onClick={stopQueue}
-                    className="w-full rounded-lg border border-statusRed bg-bgCard py-1.5 text-xs font-semibold text-statusRed transition-colors hover:bg-statusRed hover:text-white"
+                    className="w-full rounded-lg border border-statusRed bg-bgCard py-1.5 text-xs font-semibold text-statusRed transition-colors hover:bg-statusRedSolid hover:text-white"
                   >
                     Stop Queue
                   </button>
