@@ -3,8 +3,8 @@
 Working state of this repository for contributors and agents. Read it before
 starting work; update it in the same pull request (AGENTS.md, Decisions).
 
-Last updated: 10 Nov 2026, base `main` at
-`51b4af38d6b7eeb260610e8ab2ebde0a340beea9` (#48 merged). The B items below
+Last updated: 12 Dec 2026, base `main` at
+`e3fe82f4819b812b25a4d1f66c5ff57a87462c8b` (#83 gripper convention merged). The B items below
 were written against `main` at `0ca798b424cadbb77d6791f5298bb4f7e0f37a89`.
 
 This file covers the backend and process items for v2.0.0-rc.1 listed
@@ -416,3 +416,7 @@ Adds a short "Join the team" box near the top of README.md (Operator UI track, g
 The UI constants and documentation mirror the corrected per-side MoveIt named states from upperbody #66. No UI command or telemetry consumer is added.
 
 The convention guide cross-links the simulator proposal in upperbody #152 and records the tolerance requirement for future measured-state consumers.
+
+## #68 UI integration inventory (4 December 2026)
+
+Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
