@@ -1,47 +1,48 @@
 # Bench session plan: operator UI and navigation
 
-Fourteen tests in three groups, about 75 minutes if nothing fails. Each one produces a **pass or fail from
-something you can see or read off a topic** — not from an impression.
+Twenty-six tests in four groups plus a six-test navigation block, about two hours if nothing fails. Each test produces a
+**pass or fail from something you can see or read off a topic** — not from an impression.
 
-The groups are the three states the robot is in during a session, in that order because a test that cannot
-move the robot cannot hurt anyone:
+The order is the amount of risk the test carries:
 
 - **A — Read-only.** No motion of any kind: the robot is still, or there is no robot at all.
-- **B — Wheels off the ground.** The base may be commanded, and nothing can travel.
-- **C — On the floor.** The robot moves, so this is the only group that needs the bench owner's test scope.
+- **S — Digital Twin.** Everything runs in simulation; no hardware is touched.
+- **B — Wheels off the ground.** Hardware, base commanded, nothing can travel.
+- **C — On the floor.** Hardware moving, inside the bench owner's approved scope.
+- **N — Navigation and system.** Measurements that need the floor and a tape measure; mostly hardware.
 
-Every test has: what to do, what makes it pass, and where to write the result. If a test fails, it fails; file
-it with the evidence and move on. Do not re-run a failing test until it looks better.
+Every test states what to do, what makes it pass, and where the result goes. If a test fails, it fails; file it
+with the evidence and move on. Do not re-run a failing test until it looks better.
 
 Tests A2, A3 and C1 are written against `main` as of 12 Dec, which contains the freshness work of #86
-(per-joint timestamps, `partial` as its own state, dimming on a non-current pose) and #87. They exercise
-shipped behaviour rather than a branch: a failure there is a defect, not a stale build.
+(per-joint timestamps, `partial` as its own state, dimming on a non-current pose) and #87. They exercise shipped
+behaviour rather than a branch: a failure there is a defect, not a stale build.
 
-## How this maps to the 8-row bench plan
+## Bench rules are not in this document
 
-Karthikeyan's shorter 8-row plan is the one Alex recognises, so the tests are grouped under his rows. Nothing is
-dropped; where a row needs a check he does not list, it is named.
+**The bench procedure belongs to the bench pack, owned by Evans, and this plan does not restate it.** Sign-in,
+E-stop handling, who may command motion, exclusion zones and the approved hardware scope come from there; where
+this plan and the bench pack disagree, the bench pack wins and this plan is wrong.
 
-| His row | Tests here | What this plan adds |
-|---|---|---|
-| 1 Launch and connection | A1 precondition | — |
-| 2 Operator display, both themes, bench lighting | A3 | measured contrast and greyscale, not only "readable" |
-| 3 Upper Body and cameras | A2 | `partial` must be its own state, not a footnote |
-| 4 Localization and map | C6 | pose set from the UI, not only "agrees with the location" |
-| 5 Navigation lifecycle | C2, C3, C4 | cancel as a distinct outcome; a **blocked** goal as its own case |
-| 6 Disconnect and reconnect | C1, C7 | the motion case is separate: stationarity hides it |
-| 7 Stop and recovery | B1, B2, B3, C5 | reverse clamp (D-19) and an **object** in the path |
-| 8 Preserved evidence | results table | — |
-| not in his rows | A4 | the DDS participant ceiling, which otherwise reads as dead topics |
+> **Link to the bench pack: ⟨to be supplied by Evans⟩.** Until it is here, Section 0 below is a reminder of
+> what the pack covers, not a substitute for it.
 
-Row 3 also asks for the read-only RC.2 build with Operate disabled. Check that it is **visibly** disabled with
-the reason on screen, not merely unresponsive — an operator cannot tell a disabled control from a broken one.
+Tushar's T2 and T3 scenarios also need reconciling into this plan (review, 12 Dec). I could not find them in the
+organisation's repositories, so they are **not** covered here rather than guessed at.
 
-## Recording
+## Recording, once at the top of the session
 
-Once, at the top: build or manifest SHA, profile, robot or simulator, display and browser, operators, date. Per
-test: wall-clock start, who operated, who observed, result (`PASS` / `FAIL` / `BLOCKED` / `NOT RUN`), screenshot
-name, log path.
+| Field | Value |
+|---|---|
+| Date, session owner, operator, observer | |
+| Robot or twin, and which unit | |
+| `openamr-platform-sw` SHA · `openamr-upperbody-sw` SHA · `openamrobot-ui` SHA | |
+| Firmware version on the base, and on the arms | |
+| Profile (`fast` / `fine` / real), and any parameter overrides | |
+| OS, browser, display, and the operating position | |
+
+Per test: verdict (`PASS` / `FAIL` / `BLOCKED` / `NOT RUN`), **where it ran (Twin or Hardware)**, wall-clock
+start, what was observed, screenshot name, log or bag path. A `FAIL` with no evidence is not a result.
 
 DDS, in **every** shell including the UI's own environment:
 
@@ -51,14 +52,21 @@ export ROS_DOMAIN_ID=0
 export CYCLONEDDS_URI='<CycloneDDS><Domain><Discovery><MaxAutoParticipantIndex>120</MaxAutoParticipantIndex></Discovery></Domain></CycloneDDS>'
 ```
 
-The full stack uses all 32 default participant slots. Without this, `ros2 topic echo` prints nothing and reads as
-a dead topic (A4 — that is a finding, not a setup mistake).
+The full stack uses all 32 default participant slots; without this, `ros2 topic echo` prints nothing and reads as
+a dead topic (A4 — a finding, not a setup mistake).
+
+## How this maps to the reviews
+
+| Source | Tests here |
+|---|---|
+| Karthikeyan's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
+| Mohamed's navigation block, 13–18 | N1–N6, worded as he wrote them |
+| Om's six review points | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), Mohamed's block (N), Karthikeyan's table (mapping column), versions and where-it-ran (Recording) |
+| Tushar's T2/T3 | **not yet reconciled** — see above |
 
 ---
 
 # Part A — Read-only, no motion
-
-Nothing here commands the base. Safe with the robot on the floor, powered, with the bench owner watching.
 
 ## A1. Unknown is not zero, with no robot at all
 
@@ -68,19 +76,16 @@ Nothing here commands the base. Safe with the robot on the floor, powered, with 
 anywhere a measurement belongs. Operator-set values (slider positions) may show their own value; that is the one
 legitimate zero.
 
-**Record:** screenshot. This is the test that fails loudest on the old behaviour, so do it before anything is
-plugged in.
+**Record:** screenshot. Do it before anything is plugged in.
 
 ## A2. A partial sample is not a live pose
 
-**Do:** bring up the mock profile that runs two publishers on `/joint_states` (arms/lift broadcaster plus the
-wheel stub). Read the badge. Then publish one message with a single joint moved and watch whether the other
-joints still read as current.
+**Do:** bring up the mock profile with two publishers on `/joint_states` (arms/lift broadcaster plus the wheel
+stub). Read the badge. Then publish one message with a single joint moved and watch whether the other joints
+still read as current.
 
 **Pass if:** the badge is **partial** (or live, if both publishers really cover every joint) — never "partial
 forever" while telemetry is healthy, and never "live" while a joint in the model has no value.
-
-**Record:** badge text, plus which joints the message actually carried.
 
 ## A3. Both themes, at the operating position, in bench lighting
 
@@ -90,43 +95,88 @@ greyscale.
 **Pass if:** map, connection, stop state and readiness labels are readable at that distance in both themes; the
 four states (live, stale, unknown, clamped) stay distinguishable in greyscale, not only by hue.
 
-**Why this is a measurement, not a preference:** in the light theme the green and amber tokens are **3.30:1** and
-**3.19:1** against the white card (`#16A34A`, `#D97706`) — below the 4.5:1 target for normal text. Red (4.83:1)
-and blue (5.17:1) pass; the dark theme is 9.16:1 and 8.90:1 on `#0d0d11`. The fix is to darken only where those
-two are small labels — about `#12883E` and `#B16104` reach 4.55:1 and 4.58:1 — leaving the fills alone.
+**Why this is a measurement, not a preference:** the light-theme green and amber tokens are **3.30:1** and
+**3.19:1** against the white card (`#16A34A`, `#D97706`), below the 4.5:1 target for normal text. Red (4.83:1)
+and blue (5.17:1) pass; the dark theme is 9.16:1 and 8.90:1 on `#0d0d11`.
 
 ## A4. The DDS participant limit, documented
 
 **Do:** with the full stack running, open a shell **without** the `CYCLONEDDS_URI` line and run `ros2 topic list`.
 
-**Pass if:** you can state the exact failure text, and the same command works with the line. This decides
-whether the stack should raise the limit itself instead of asking every operator to export a variable.
+**Pass if:** you can state the exact failure text, and the same command works with the line. The answer belongs to
+openAMRobot/openamr-platform-sw#230 (the stack should carry the limit itself).
+
+---
+
+# Part S — Digital Twin
+
+No hardware. This is where the motion tests run when the bench scope is not available, and the first place any of
+them should run at all.
+
+## S1. Launch and connection
+
+**Do:** start the twin on the documented profile, connect the UI.
+
+**Pass if:** the profile is visible in the UI, the map loads, and data timestamps advance. Record which profile and
+which twin SHA.
+
+## S2. Click-to-goal, happy path
+
+**Do:** set the start pose, send a goal ~1 m ahead.
+
+**Pass if:** accepted, distance decreases, arrival within tolerance, motion stops, the UI invites the next goal.
+
+## S3. Cancel in the middle
+
+**Do:** as S2, cancel about halfway.
+
+**Pass if:** motion stops, the UI says cancelled rather than failed, and a new goal is accepted immediately.
+
+## S4. Goal behind an obstacle
+
+**Do:** pick a goal inside a wall or behind a fixed obstacle in the world.
+
+**Pass if:** the robot stops before contact and the UI says why (blocked / no path / timeout) instead of spinning
+"planning" forever.
+
+## S5. Stop lock and Resume in the twin
+
+**Do:** launch, read the base state, press Resume twice.
+
+**Pass if:** the UI shows locked until a successful Resume; the second press releases; nothing moves before a
+command. This is the rehearsal for B1 — the 0.5 s discovery grace behaves the same in the twin.
+
+## S6. Link loss in the twin
+
+**Do:** start a goal, stop the bridge, wait, restart it.
+
+**Pass if:** the UI shows stale/disconnected, controls that cannot act become unavailable, and the old goal is not
+re-sent on reconnect.
 
 ---
 
 # Part B — Wheels off the ground
 
-The base is commanded but cannot travel. Confirm the wheels are clear before starting, and name out loud the
-person holding the E-stop.
+Follow the bench pack for lifting the robot and for who holds the E-stop.
 
 ## B1. Stop lock at start, and the first Resume
 
-**Do:** launch the stack and the UI. Read the base state on screen before touching anything. Press Resume once,
-note the message and the time. Press it again.
+**Do:** launch the stack and the UI. Read the base state before touching anything. Press Resume once, note the
+message and the time. Press it again.
 
-**Pass if:** the UI shows the base **locked** until the first successful Resume; the first press either releases
-it or says why not in words an operator can act on; the second press releases it; nothing moves until a drive
-command follows.
+**Pass if:** the UI shows the base **locked** until the first successful Resume; the first press either releases it
+or says why not in words an operator can act on; the second press releases it; nothing moves until a drive command
+follows.
 
-**Record:** seconds from "UI ready" to the first press, and the exact message. The known 0.5 s discovery grace
-makes a first press fail — that number is the measurement, not the failure itself.
+**Record:** seconds from "UI ready" to the first press, and the exact message. The known 0.5 s discovery grace makes
+a first press fail — that number is the measurement, not the failure itself.
 
 ## B2. Manual drive, four directions and stop
 
 **Do:** forward 2 s, left 2 s, right 2 s, stop. Then repeat with short taps.
 
-**Pass if:** each press produces motion in the named direction only; stop gives zero within 1 s; the UI shows
-the direction it is commanding; nothing keeps running after release.
+**Pass if:** each press produces motion in the named direction only; stop gives zero within 1 s; the UI shows the
+direction it is commanding; nothing keeps running after release.
 
 **Record:** `/cmd_vel` and `/cmd_vel_smoothed` after stop — both zero.
 
@@ -134,115 +184,166 @@ the direction it is commanding; nothing keeps running after release.
 
 **Do:** command reverse for 3 s.
 
-**Pass if:** nothing moves; the UI does not show a reverse indicator implying it did; `/cmd_vel` may carry
-negative x, `/cmd_vel_smoothed` must not (`min_velocity: [0.0, 0.0, -0.5]`).
+**Pass if:** nothing moves; the UI does not show a reverse indicator implying it did; `/cmd_vel` may carry negative
+x, `/cmd_vel_smoothed` must not (`min_velocity: [0.0, 0.0, -0.5]`).
 
-**Record:** both topics and what the UI said. "Nothing happened and the UI said nothing" fails the second half —
-an operator cannot tell clamp from broken.
+**Record:** both topics and what the UI said. "Nothing happened and the UI said nothing" fails the second half — an
+operator cannot tell clamp from broken.
 
 ---
 
 # Part C — On the floor
 
-The robot moves. Motion, link loss during motion and stop recovery run here only within the bench owner's
-approved test scope; where that scope is unavailable, run them on the Digital Twin and record which was used.
-Start from a stationary robot, a known start pose, and the lab's existing bench procedure.
+Run only inside the bench owner's approved scope. Where that scope is unavailable, run the equivalent in Part S and
+record that it was the twin.
 
 ## C1. Live → stale → live, by killing the stream
 
 **Do:** with the robot publishing, stop the joint-state publisher while the UI stays open. Wait 5 s. Restart.
 
 **Pass if:** within ~1 s of the last message the panel says **stale** and the model dims, with no new message
-arriving — that proves the clock ticks rather than a message waking it; when the publisher returns, **live**
-returns without a reload.
+arriving — that proves the clock ticks rather than a message waking it; when the publisher returns, **live** returns
+without a reload.
 
-**Record:** wall time from killing the publisher to the badge changing. Screenshots of both states.
+## C2. Click-to-goal on the floor
 
-## C2. Click-to-goal, happy path
+**Do:** set the start pose, click a goal ~1 m ahead.
 
-**Do:** set the start pose, then click a goal ~1 m straight ahead.
-
-**Pass if:** the goal is accepted, the distance readout decreases (jitter is fine), the robot arrives within the
-stated tolerance, motion stops, and the UI invites the next goal. Accepted with no motion, or motion with no
-status, is a fail.
-
-**Record:** time to arrival, final distance, screenshot of the status.
+**Pass if:** accepted, arrives within tolerance, stops, invites the next goal. Accepted with no motion, or motion
+with no status, is a fail.
 
 ## C3. Cancel in the middle
 
-**Do:** as C2, cancel about halfway.
+**Do:** as C2, cancel halfway.
 
-**Pass if:** the base stops within 0.5 m of the cancel point and stays stopped for 10 s; the UI says cancelled,
-not failed; a new goal can be sent immediately and is accepted.
+**Pass if:** the base stops within 0.5 m of the cancel point and stays stopped for 10 s; the UI says cancelled, not
+failed; a new goal is accepted immediately.
 
 ## C4. Goal behind an obstacle
 
-**Do:** pick a goal inside a wall, or behind a fixed obstacle.
+**Do:** a goal inside a wall, or behind a fixed obstacle.
 
-**Pass if:** the robot stops before contact, the UI says why (blocked / no path / timeout) rather than spinning
-"planning" forever, and the operator can cancel and recover without restarting the stack.
+**Pass if:** the robot stops before contact, the UI says why, and recovery needs no restart.
 
 ## C5. An object in the path
 
-**Do:** drive a goal, and place a box — tote, bin, chair, anything solid and obvious — on the path about 1 m
-ahead, so the robot meets it while moving. Leave it there until the run ends. Do not use a person: a person is
-not a repeatable obstacle, and the collision monitor's behaviour should not depend on someone's nerve holding.
+**Do:** drive a goal, then move a box into the path about 1 m ahead — **pushed with a stick or pulled on a string**,
+from outside the motion area. Nobody stands in the path: a stop that does not work is the case under test.
 
-**Pass if:** velocity goes to zero before contact, the UI names the stop reason, and the robot does not resume on
-its own until the operator acts. After the object is removed, a new goal can be sent without restarting the
-stack.
+**Pass if:** velocity goes to zero before contact, the UI names the stop reason, and the robot does not resume on its
+own. After the object is removed, a new goal can be sent without restarting the stack.
 
-**Record:** the object used and where it stood, whether the robot touched it, the stop reason on screen.
+**Record:** the object, how it was moved, whether the robot touched it, the stop reason on screen. First run in the
+twin (S4 with a moving obstacle), hardware only with an independently reviewed obstacle procedure.
 
 ## C6. Start pose, set from the UI
 
 **Do:** after a fresh launch, use the Map page's Set pose, then send a goal.
 
-**Pass if:** AMCL converges and the goal is accepted. If the stack needs a pose before Nav2 will come up, the UI
-must say that on screen before the operator wonders why goals do nothing.
+**Pass if:** AMCL converges and the goal is accepted. If the stack needs a pose before Nav2 will come up, the UI must
+say so on screen.
 
 ## C7. Link loss during motion
 
-**Do:** start a goal, then cut the link the way an operator would meet it — stop the stack's telemetry, or pull
-the network to the UI — while the base is still moving.
+**Do:** start a goal, then cut the link while the base is still moving — stop the telemetry, or pull the network to
+the UI.
 
 **Pass if:** the base stops (or the stop gate engages) instead of continuing on its last command; the UI shows
-stale/disconnected within ~1 s; every control that can no longer act is visibly unavailable; on reconnect the UI
-does **not** resume or repeat the previous goal.
+stale/disconnected within ~1 s; controls that cannot act are visibly unavailable; on reconnect the UI does **not**
+resume or repeat the previous goal.
 
-**Record:** what the base did, the time to the UI changing state, and whether anything moved on reconnect. A
-reconnect that silently re-sends the old goal fails even if the robot stayed still.
+---
+
+# Part N — Navigation and system (from Mohamed's block)
+
+Numbers in brackets are his; the wording is his and the pass conditions are the ones he set.
+
+## N1. Lidar start count (13)
+
+**Do:** 10 cold starts of the stack with `sllidar_ros2`, then 10 with `rplidar_ros`, same USB port and power.
+
+**Pass if:** `/scan` arrives within 10 s on 10 of 10. **Record:** the count per driver and the error text. This
+decides the driver question from the bring-up report (2 of 9 starts scanned).
+
+## N2. Start pose from the file (14)
+
+**Do:** fresh launch, send no `/initialpose`, run `ros2 param get /amcl set_initial_pose`.
+
+**Pass if:** it reads `true` and AMCL gives a pose without "Please set the initial pose". **Record:** the value and
+the AMCL log line — the file says true and the robot waited anyway.
+
+## N3. In-place rotation, two values (15)
+
+**Do:** on the ground, a 90° spin with `acc_lim_theta` 3.0 (rc.1), then with 0.5 (the value this unit had), in the
+controller and in the velocity smoother.
+
+**Pass if:** for the value we keep, the turn starts within 1 s and ends at the goal. **Record:**
+`/cmd_vel_smoothed` and `/odom` for both. The comment in `nav2_params.yaml` says 0.5 never started to turn
+(measured 6 Jul); this unit ran 0.5.
+
+## N4. Odometry against a tape (16)
+
+**Do:** drive 2.0 m along a tape, then one full turn on the spot over a floor mark.
+
+**Record:** what `/odom` says against the tape and the mark. **No pass mark yet — it is a measurement**, and it gives
+the real distance and turn scale of this unit.
+
+## N5. One bag for the whole session (17)
+
+**Do:** record on the laptop, not the Pi: `/scan`, `/tf`, `/tf_static`, the odometry topics, the three `cmd_vel`
+stages, `/amcl_pose` and the stop gate state.
+
+**Pass if:** the bag plays back with all of them. This lets the session be replayed against the twin.
+
+## N6. CPU room on the Pi (18)
+
+**Do:** with the full stack and the UI, 60 s of `ros2 topic hz` on the EKF output, plus `uptime`.
+
+**Record:** the rate against the configured rate, the load, and the count of "Failed to meet update rate" — the
+bring-up saw load 13 to 27 on 4 cores and 138 misses.
 
 ---
 
 ## Results table to fill in
 
-| # | Test | Group | Result | Wall time | Evidence | Notes |
+| # | Test | Where | Verdict | Wall time | Evidence | Notes |
 |---|---|---|---|---|---|---|
-| A1 | Unknown, not zero | read-only | | | | |
-| A2 | Partial sample | read-only | | | | |
-| A3 | Both themes, greyscale | read-only | | | | |
-| A4 | DDS limit | read-only | | | | |
-| B1 | Stop lock + first Resume | off ground | | | | |
-| B2 | Manual drive + stop | off ground | | | | |
-| B3 | Reverse clamped | off ground | | | | |
-| C1 | Live → stale → live | floor | | | | |
-| C2 | Click-to-goal | floor | | | | |
-| C3 | Cancel | floor | | | | |
-| C4 | Blocked goal | floor | | | | |
-| C5 | Object in the path | floor | | | | |
-| C6 | Start pose | floor | | | | |
-| C7 | Link loss during motion | floor | | | | |
+| A1 | Unknown, not zero | either | | | | |
+| A2 | Partial sample | either | | | | |
+| A3 | Both themes, greyscale | either | | | | |
+| A4 | DDS limit | either | | | | |
+| S1 | Twin launch and connection | twin | | | | |
+| S2 | Click-to-goal | twin | | | | |
+| S3 | Cancel | twin | | | | |
+| S4 | Blocked goal | twin | | | | |
+| S5 | Stop lock and Resume | twin | | | | |
+| S6 | Link loss | twin | | | | |
+| B1 | Stop lock + first Resume | hardware | | | | |
+| B2 | Manual drive + stop | hardware | | | | |
+| B3 | Reverse clamped | hardware | | | | |
+| C1 | Live → stale → live | hardware | | | | |
+| C2 | Click-to-goal | hardware | | | | |
+| C3 | Cancel | hardware | | | | |
+| C4 | Blocked goal | hardware | | | | |
+| C5 | Object in the path | hardware | | | | |
+| C6 | Start pose from the UI | hardware | | | | |
+| C7 | Link loss during motion | hardware | | | | |
+| N1 | Lidar start count | hardware | | | | |
+| N2 | Start pose from the file | hardware | | | | |
+| N3 | In-place rotation, two values | hardware | | | | |
+| N4 | Odometry against a tape | hardware | | | | |
+| N5 | One bag for the session | hardware | | | | |
+| N6 | CPU room on the Pi | hardware | | | | |
 
 ## Known defects — do not file again, note them if they appear
 
 | Symptom | Where it is tracked |
 |---|---|
 | First Resume rejected: "action-status discovery grace period not yet elapsed" | 0.5 s grace timer starting on the first attempt; B1 measures it |
-| `ros2` commands print nothing with the full stack up | DDS participant ceiling, A4 |
+| `ros2` commands print nothing with the full stack up | DDS participant ceiling, A4; the fix is proposed in platform-sw#230 |
 | Maps page "Start mapping"/"Save" use the legacy gmapping path | not this robot's stack (slam_toolbox) |
 
 ## Not in this session
 
-Mapping and map saving from the Maps page (legacy path, different stack), camera (`use_camera:=false`), and
-docking — off by default on both profiles.
+Mapping and map saving from the Maps page (legacy path, different stack), camera (`use_camera:=false`), and docking
+— off by default on both profiles.
