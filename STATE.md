@@ -562,3 +562,10 @@ only while main's per-joint timestamp is within `JOINT_STALE_AFTER_MS`
 `jointGroupFreshness.js`. The slider reading has a test id, so the UNKNOWN
 tests read the value element and not the URDF limit labels. Evidence: Jest
 and the Playwright route smoke test (Demo Mode); no robot or simulation run.
+
+## Operator status contrast (12 December 2026)
+
+Darkened status foregrounds on light surfaces and raised dark-theme error
+contrast. White text on solid green and red uses separate, darker fills in both
+themes. The existing violet/pink accents, status labels and controls retain
+their roles. Bench display readability remains to be verified.
