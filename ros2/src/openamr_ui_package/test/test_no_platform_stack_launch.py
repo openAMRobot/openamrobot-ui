@@ -1,4 +1,5 @@
-"""No UI launch file starts nav2_bringup, slam_toolbox, a map_server or AMCL (#32).
+"""
+No UI launch file starts nav2_bringup, slam_toolbox, a map_server or AMCL (#32).
 
 The robot platform runs the one navigation stack. A UI launch file that starts
 any part of a second one fails here, whatever form the launch takes: a Node or
@@ -72,7 +73,8 @@ def starts_in_python(source):
             if keyword.arg == 'cmd':
                 words = [w for s in _strings(keyword.value) for w in _command_words(s)]
                 if 'ros2' in words and ({'launch', 'run'} & set(words)):
-                    hits.update(w for w in words if w in FORBIDDEN_PACKAGES | FORBIDDEN_EXECUTABLES)
+                    forbidden = FORBIDDEN_PACKAGES | FORBIDDEN_EXECUTABLES
+                    hits.update(w for w in words if w in forbidden)
     return hits
 
 
@@ -123,7 +125,7 @@ def test_the_detector_catches_each_way_of_starting_the_stack():
         "Node(package='nav2_amcl', executable='amcl')": {'nav2_amcl', 'amcl'},
         "LifecycleNode(package='nav2_map_server', executable='map_server')":
             {'nav2_map_server', 'map_server'},
-        "IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join("
+        'IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join('
         "get_package_share_directory('nav2_bringup'), 'launch', 'bringup_launch.py')))":
             {'nav2_bringup'},
         "IncludeLaunchDescription(PathJoinSubstitution([FindPackageShare('slam_toolbox'),"
@@ -139,8 +141,8 @@ def test_the_detector_catches_each_way_of_starting_the_stack():
     assert starts_in_markup('<node pkg="nav2_amcl" exec="amcl"/>') == {'nav2_amcl', 'amcl'}
     assert starts_in_markup('<include file="$(find-pkg-share nav2_bringup)/launch/x.py"/>') == {
         'nav2_bringup'}
-    assert starts_in_markup('- node:\n    pkg: slam_toolbox\n    exec: sync_slam_toolbox_node\n') == {
-        'slam_toolbox', 'sync_slam_toolbox_node'}
+    yaml_launch = '- node:\n    pkg: slam_toolbox\n    exec: sync_slam_toolbox_node\n'
+    assert starts_in_markup(yaml_launch) == {'slam_toolbox', 'sync_slam_toolbox_node'}
 
 
 def test_platform_topic_and_service_names_are_not_starts():
