@@ -20,12 +20,25 @@ behaviour rather than a branch: a failure there is a defect, not a stale build.
 
 ## Bench rules are not in this document
 
-**The bench procedure belongs to the bench pack, owned by Evans, and this plan does not restate it.** Sign-in,
-E-stop handling, who may command motion, exclusion zones and the approved hardware scope come from there; where
-this plan and the bench pack disagree, the bench pack wins and this plan is wrong.
+**The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (Evans Klenam, 12 Dec 2026).** It
+is held in Slack — file `F0CSNRF90SC` (PDF) and `F0CRY503Z1S` (editable Markdown) — and is **not** linked from
+this public repository, because the links are workspace-locked and 403 for anyone outside the organisation. Ask
+Evans for a copy if you are running the session from outside it.
 
-> **Link to the bench pack: ⟨to be supplied by Evans⟩.** Until it is here, Section 0 below is a reminder of
-> what the pack covers, not a substitute for it.
+Where this plan and the bench pack differ, **the bench pack wins and this plan is wrong.** Sign-in, the L3
+preflight checks, named operator and observer, independent battery-power removal, written session approval and
+exclusion zones all come from the pack, not from here.
+
+### Approved scope, as confirmed by Evans on 12 Dec
+
+| Activity | Scope | Conditions |
+|---|---|---|
+| Wheels off the ground, base commanded forward/left/right/stop (B1–B3) | **Approved** | L3 preflight checks, named operator **and** observer, independent battery-power removal, written session approval |
+| Reverse clamp **on the floor** | **L5 only** | Only inside a separately approved limited unloaded L5 data run, after L3 passes, within the pack's limits, with reverse/clamp behaviour recorded |
+| Click-to-goal ~1 m, cancel halfway, blocked goal, object in the path (C2–C5) | **NOT RUN on hardware** | Navigation and obstacle-response tests, outside the approved base-only Teensy L3/L5 motor validation. Run them in the Digital Twin (Part S) and record them as twin results |
+| Anything else that moves the base on the floor | **Not covered** | Needs Alex's separate L5 approval and a revised scope confirmed by Evans before it is scheduled |
+
+**No person stands in the path under any proposal**, approved scope or not.
 
 Tushar's T2 and T3 scenarios also need reconciling into this plan (review, 12 Dec). I could not find them in the
 organisation's repositories, so they are **not** covered here rather than guessed at.
@@ -157,7 +170,9 @@ re-sent on reconnect.
 
 # Part B — Wheels off the ground
 
-Follow the bench pack for lifting the robot and for who holds the E-stop.
+**Approved for hardware**, subject to the bench pack: L3 preflight checks, named operator and observer,
+independent battery-power removal, written session approval. Follow the pack for lifting the robot and for who
+holds the E-stop; nothing in this section overrides it.
 
 ## B1. Stop lock at start, and the first Resume
 
@@ -194,8 +209,15 @@ operator cannot tell clamp from broken.
 
 # Part C — On the floor
 
-Run only inside the bench owner's approved scope. Where that scope is unavailable, run the equivalent in Part S and
-record that it was the twin.
+**C2–C5 are NOT RUN on hardware under the approved scope** (Evans, 12 Dec): they are navigation and
+obstacle-response tests, not base-only Teensy L3/L5 motor validation. Run them in the Digital Twin as S2–S6 and
+record them as twin results; a hardware row for these stays `NOT RUN` with that reason, not blank.
+
+Reverse clamp on the floor is **L5 only** — inside a separately approved limited unloaded data run, after L3
+passes. Until that approval exists, B3 (wheels off the ground) is the reverse check that can run.
+
+If Alex separately approves an L5 navigation test, Evans confirms the revised scope before it is scheduled. No
+person stands in the path in any case.
 
 ## C1. Live → stale → live, by killing the stream
 
@@ -258,6 +280,10 @@ resume or repeat the previous goal.
 
 Numbers in brackets are his; the wording is his and the pass conditions are the ones he set.
 
+Scope: **N1, N2, N5 and N6 move nothing** and can run whenever the stack is up. **N3 and N4 command the base on the
+floor** and are therefore **L5 only** — same condition as reverse clamp: a separately approved limited unloaded
+data run after L3 passes. Until then they are `NOT RUN` with that reason, not skipped silently.
+
 ## N1. Lidar start count (13)
 
 **Do:** 10 cold starts of the stack with `sllidar_ros2`, then 10 with `rplidar_ros`, same USB port and power.
@@ -306,34 +332,39 @@ bring-up saw load 13 to 27 on 4 cores and 138 misses.
 
 ## Results table to fill in
 
-| # | Test | Where | Verdict | Wall time | Evidence | Notes |
-|---|---|---|---|---|---|---|
-| A1 | Unknown, not zero | either | | | | |
-| A2 | Partial sample | either | | | | |
-| A3 | Both themes, greyscale | either | | | | |
-| A4 | DDS limit | either | | | | |
-| S1 | Twin launch and connection | twin | | | | |
-| S2 | Click-to-goal | twin | | | | |
-| S3 | Cancel | twin | | | | |
-| S4 | Blocked goal | twin | | | | |
-| S5 | Stop lock and Resume | twin | | | | |
-| S6 | Link loss | twin | | | | |
-| B1 | Stop lock + first Resume | hardware | | | | |
-| B2 | Manual drive + stop | hardware | | | | |
-| B3 | Reverse clamped | hardware | | | | |
-| C1 | Live → stale → live | hardware | | | | |
-| C2 | Click-to-goal | hardware | | | | |
-| C3 | Cancel | hardware | | | | |
-| C4 | Blocked goal | hardware | | | | |
-| C5 | Object in the path | hardware | | | | |
-| C6 | Start pose from the UI | hardware | | | | |
-| C7 | Link loss during motion | hardware | | | | |
-| N1 | Lidar start count | hardware | | | | |
-| N2 | Start pose from the file | hardware | | | | |
-| N3 | In-place rotation, two values | hardware | | | | |
-| N4 | Odometry against a tape | hardware | | | | |
-| N5 | One bag for the session | hardware | | | | |
-| N6 | CPU room on the Pi | hardware | | | | |
+| # | Test | Where | Scope | Verdict | Wall time | Evidence | Notes |
+|---|---|---|---|---|---|---|---|
+| A1 | Unknown, not zero | either | none | | | | |
+| A2 | Partial sample | either | none | | | | |
+| A3 | Both themes, greyscale | either | none | | | | |
+| A4 | DDS limit | either | none | | | | |
+| S1 | Twin launch and connection | twin | none | | | | |
+| S2 | Click-to-goal | twin | none | | | | |
+| S3 | Cancel | twin | none | | | | |
+| S4 | Blocked goal | twin | none | | | | |
+| S5 | Stop lock and Resume | twin | none | | | | |
+| S6 | Link loss | twin | none | | | | |
+| B1 | Stop lock + first Resume | hardware | L3 | | | | |
+| B2 | Manual drive + stop | hardware | L3 | | | | |
+| B3 | Reverse clamped | hardware | L3 | | | | |
+| C1 | Live → stale → live | hardware | none | | | | |
+| C2 | Click-to-goal | hardware | NOT RUN | | | | |
+| C3 | Cancel | hardware | NOT RUN | | | | |
+| C4 | Blocked goal | hardware | NOT RUN | | | | |
+| C5 | Object in the path | hardware | NOT RUN | | | | |
+| C6 | Start pose from the UI | hardware | NOT RUN | | | | |
+| C7 | Link loss during motion | hardware | NOT RUN | | | | |
+| N1 | Lidar start count | hardware | none | | | | |
+| N2 | Start pose from the file | hardware | none | | | | |
+| N3 | In-place rotation, two values | hardware | L5 | | | | |
+| N4 | Odometry against a tape | hardware | L5 | | | | |
+| N5 | One bag for the session | hardware | none | | | | |
+| N6 | CPU room on the Pi | hardware | none | | | | |
+
+**Scope column:** `none` — runs anywhere, moves nothing. `L3` — approved with the bench pack's L3 preflight, named
+operator and observer, battery removal and written approval. `L5` — only inside a separately approved limited
+unloaded data run after L3 passes. `NOT RUN` — outside the approved scope; run the twin equivalent and record it
+there, with the hardware row left as `NOT RUN` and the reason.
 
 ## Known defects — do not file again, note them if they appear
 
