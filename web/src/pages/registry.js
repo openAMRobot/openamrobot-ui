@@ -3,6 +3,7 @@ import RoutePage from "./RoutePage";
 import InfoPage from "./InfoPage";
 import BlocksPage from "./BlocksPage";
 import RobotDescriptionPage from "./RobotDescriptionPage";
+import UpperBodyPage from "./UpperBodyPage";
 import DevicesPage from "./DevicesPage";
 import HealthPage from "./HealthPage";
 import RecordingsPage from "./RecordingsPage";
@@ -36,6 +37,9 @@ export const PAGE_REGISTRY = [
   { path: "/missions", label: "Missions", icon: "missions", component: MissionsPage },
   { path: "/info", label: "Status", icon: "status", component: InfoPage },
   { path: "/robot", label: "Robot", icon: "robot", component: RobotDescriptionPage },
+  // RC2-U05a: the arms-and-lift page. Lives beside /robot rather than replacing it:
+  // /robot is the whole twin with the display controls, this one is the operator view.
+  { path: "/upper-body", label: "Upper Body", icon: "robot", component: UpperBodyPage },
   { path: "/devices", label: "Devices", icon: "devices", component: DevicesPage },
   { path: "/health", label: "Health", icon: "health", component: HealthPage },
   { path: "/metrics", label: "Metrics", icon: "metrics", component: MetricsPage },
