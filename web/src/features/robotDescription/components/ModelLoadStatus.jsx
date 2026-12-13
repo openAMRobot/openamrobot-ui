@@ -7,6 +7,7 @@ const STAGE_LABEL = {
   "loading-urdf": "Fetching URDF…",
   "loading-meshes": "Loading meshes…",
   ready: "Ready",
+  degraded: "Resources missing",
   error: "Failed",
 };
 
@@ -15,6 +16,7 @@ const STAGE_STATUS = {
   "loading-urdf": "info",
   "loading-meshes": "info",
   ready: "success",
+  degraded: "warning",
   error: "error",
 };
 

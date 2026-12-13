@@ -764,6 +764,17 @@ def create_voice_plan():
     return jsonify({"plan": plan, "transcript": transcript})
 
 
+def robot_description_packages():
+    from .description_resources import DESCRIPTION_PACKAGES
+    roots = {}
+    for package in DESCRIPTION_PACKAGES:
+        try:
+            roots[package] = get_package_share_directory(package)
+        except PackageNotFoundError:
+            pass
+    return roots
+
+
 def robot_description_dir():
     """Return the openamrobot_description share directory, or None if absent."""
     try:
@@ -827,7 +838,11 @@ def robot_description_manifest():
             "available": xacro_exists,
             "urdfUrl": "/api/robot-description/urdf",
             "assetBaseUrl": "/api/robot-description/assets",
-            "packages": {"openamrobot_description": "/api/robot-description/assets"},
+            "packages": {
+                package: ("/api/robot-description/assets" if package == ROBOT_DESC_PACKAGE
+                          else "/api/robot-description/assets/packages/" + package)
+                for package in robot_description_packages()
+            },
         }
     )
 
@@ -840,21 +855,11 @@ def robot_description_urdf():
 
 @app.route("/api/robot-description/assets/<path:filename>", methods=["GET"])
 def robot_description_assets(filename: str):
-    # filename comes straight from the URL path: normalize and confirm the
-    # resolved path stays inside the description share directory before
-    # serving anything.
-    desc_dir = robot_description_dir()
-    if desc_dir is None:
+    from .description_resources import asset_path
+    target = asset_path(robot_description_packages(), filename)
+    if target is None:
         abort(404, "Asset not found.")
-    requested = os.path.normpath(os.path.join(desc_dir, filename))
-    if not requested.startswith(os.path.join(desc_dir, "")):
-        abort(404, "Asset not found.")
-    if not os.path.isfile(requested):
-        abort(404, "Asset not found.")
-
-    rel_dir = os.path.dirname(filename)
-    rel_name = os.path.basename(filename)
-    return send_from_directory(os.path.join(desc_dir, rel_dir), rel_name)
+    return send_from_directory(str(target.parent), target.name)
 
 
 @app.route("/api/devices/serial-ports", methods=["GET"])

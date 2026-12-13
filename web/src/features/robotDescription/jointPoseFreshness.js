@@ -79,6 +79,28 @@ export function jointPoseState({
   return { status, missing, ageMs };
 }
 
+/**
+ * The values that may be shown as current measurements: each joint's own sample,
+ * only while that sample is younger than JOINT_STALE_AFTER_MS. A joint left out
+ * reads UNKNOWN in the slider panel and is not applied to the scene, the same rule
+ * jointPoseState applies to the pose as a whole.
+ *
+ * @param {object} input
+ * @param {object} input.values      joint name -> position, only what arrived
+ * @param {object} input.timestamps  joint name -> when its own value arrived (ms)
+ * @param {boolean} input.liveConnected whether the subscription is open
+ * @param {number} [input.now]       injectable clock for tests
+ */
+export function currentJointValues({ values, timestamps, liveConnected, now = Date.now() }) {
+  if (!liveConnected) return {};
+  const current = {};
+  Object.entries(values || {}).forEach(([name, value]) => {
+    const at = timestamps ? timestamps[name] : undefined;
+    if (at != null && Number.isFinite(value) && now - at <= JOINT_STALE_AFTER_MS) current[name] = value;
+  });
+  return current;
+}
+
 /** A short, honest label for the panel. */
 export function poseLabel({ status, ageMs, missing = [] }) {
   if (status === POSE_LIVE) return "Pose live";

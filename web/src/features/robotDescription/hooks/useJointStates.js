@@ -16,8 +16,15 @@ import { AppConfig } from "../../../shared/constants";
  * oversight. A future robot with real per-joint actuation topics could wire
  * a publisher in here without changing any component that consumes this
  * hook.
+ *
+ * homeValues (joint name -> position) is the combined model's home pose: in
+ * Description Mode a joint the operator has not moved starts there, and "Reset
+ * local pose" returns to it. It never reaches Live Mode, where a value exists only
+ * if the robot reported it.
  */
-export default function useJointStates({ mode, ros, jointNames }) {
+const EMPTY_HOMES = {};
+
+export default function useJointStates({ mode, ros, jointNames, homeValues = EMPTY_HOMES }) {
   const [values, setValues] = useState({});
   const [liveConnected, setLiveConnected] = useState(false);
   // Wall-clock of the last message actually received in live mode. Null means
@@ -35,10 +42,20 @@ export default function useJointStates({ mode, ros, jointNames }) {
   // Distinguishes "the mode changed" (drop operator values) from "the joint list
   // refreshed" (keep what the robot reported).
   const lastModeRef = useRef(mode);
+  // Callers build homeValues with useMemo or inline; key on the content so an inline
+  // object does not re-run the effect on every render.
+  const homeKey = JSON.stringify(homeValues || EMPTY_HOMES);
+  const lastHomeKeyRef = useRef(homeKey);
 
   useEffect(() => {
     const modeChanged = lastModeRef.current !== mode;
     lastModeRef.current = mode;
+    // A different home pose means a different model (the combined model replaced the
+    // base-only one): operator positions of the old model are not carried over.
+    const homesChanged = lastHomeKeyRef.current !== homeKey;
+    lastHomeKeyRef.current = homeKey;
+    const homes = JSON.parse(homeKey);
+    const homeOf = (name) => (Number.isFinite(homes[name]) ? homes[name] : 0);
     if (modeChanged) {
       // Operator slider positions must not survive into live mode as telemetry,
       // and live values must not survive into description mode as operator values.
@@ -68,18 +85,18 @@ export default function useJointStates({ mode, ros, jointNames }) {
         return kept;
       }
       // Description mode: the slider position is operator-owned, so a joint with
-      // no value yet starts at zero, and a re-render must not reset one the
-      // operator already moved.
+      // no value yet starts at its home position (0 when the model gives none),
+      // and a re-render must not reset one the operator already moved.
       const prevKeys = Object.keys(prev);
       const next = {};
       jointNames.forEach((name) => {
-        next[name] = name in prev ? prev[name] : 0;
+        next[name] = name in prev && !homesChanged ? prev[name] : homeOf(name);
       });
       const unchanged =
-        prevKeys.length === jointNames.length && jointNames.every((name) => name in prev);
+        !homesChanged && prevKeys.length === jointNames.length && jointNames.every((name) => name in prev);
       return unchanged ? prev : next;
     });
-  }, [jointNames, mode]);
+  }, [jointNames, mode, homeKey]);
 
   useEffect(() => {
     if (mode !== "live" || !ros || !window.ROSLIB) {
@@ -87,14 +104,20 @@ export default function useJointStates({ mode, ros, jointNames }) {
       return undefined;
     }
 
-    const topic = new window.ROSLIB.Topic({
-      ros,
-      name: AppConfig.JOINT_STATES_TOPIC,
-      messageType: "sensor_msgs/JointState",
-    });
-    topicRef.current = topic;
+    // Drop what the robot reported: keeping it across a reconnect is how a panel
+    // shows a pose from before the outage as if it were current.
+    // Set false on teardown: a callback roslib delivers after unsubscribe (a message
+    // already in flight) must not write values into the next mode or connection.
+    let active = true;
+    const forget = () => {
+      setLiveConnected(false);
+      setValues({});
+      setTimestamps({});
+      setLastUpdateAt(null);
+    };
 
-    topic.subscribe((msg) => {
+    const onMessage = (msg) => {
+      if (!active) return;
       const receivedAt = Date.now();
       setLiveConnected(true);
       setLastUpdateAt(receivedAt);
@@ -108,8 +131,12 @@ export default function useJointStates({ mode, ros, jointNames }) {
       // A joint is part of this sample only if the model has it and it carried a
       // usable position. A null or NaN entry is a joint the robot did NOT report:
       // ROS often sends NaN as null over JSON.
+      // sensor_msgs/JointState allows an empty position array (effort-only message:
+      // no position in it); a non-empty one must be as long as name, or no index can
+      // be trusted to belong to its name, and the message carries no position at all.
+      const matched = positions.length === names.length;
       const usable = (name, index) =>
-        allowed.has(name) && typeof positions[index] === "number" && Number.isFinite(positions[index]);
+        matched && allowed.has(name) && typeof positions[index] === "number" && Number.isFinite(positions[index]);
 
       setValues((prev) => {
         const next = { ...prev };
@@ -128,23 +155,54 @@ export default function useJointStates({ mode, ros, jointNames }) {
         });
         return next;
       });
-    });
+    };
+
+    const subscribe = () => {
+      if (topicRef.current) topicRef.current.unsubscribe();
+      const topic = new window.ROSLIB.Topic({
+        ros,
+        name: AppConfig.JOINT_STATES_TOPIC,
+        messageType: "sensor_msgs/JointState",
+      });
+      topicRef.current = topic;
+      topic.subscribe(onMessage);
+    };
+    // rosbridge forgets subscriptions when the socket closes: on close the values
+    // go (nothing current is known), and on the next connection the topic is
+    // subscribed again so telemetry resumes without a page reload.
+    const onClose = () => {
+      if (topicRef.current) topicRef.current.unsubscribe();
+      topicRef.current = null;
+      forget();
+    };
+
+    subscribe();
+    if (typeof ros.on === "function") {
+      ros.on("close", onClose);
+      ros.on("connection", subscribe);
+    }
 
     return () => {
-      topic.unsubscribe();
+      active = false;
+      if (typeof ros.off === "function") {
+        ros.off("close", onClose);
+        ros.off("connection", subscribe);
+      } else if (typeof ros.removeListener === "function") {
+        ros.removeListener("close", onClose);
+        ros.removeListener("connection", subscribe);
+      }
+      if (topicRef.current) topicRef.current.unsubscribe();
       topicRef.current = null;
-      setLiveConnected(false);
-      // Drop the values on teardown: keeping them across a reconnect is how a
-      // panel shows a pose from before the outage as if it were current.
-      setValues({});
-      setTimestamps({});
-      setLastUpdateAt(null);
+      // Drop the values on teardown, for the same reason as on close.
+      forget();
     };
   }, [mode, ros]);
 
   const setJointValue = useCallback(
     (name, value) => {
-      if (mode === "live") return;
+      // Only a finite position for a joint of the current model: a slider of a
+      // model that was just replaced must not add a joint the scene does not have.
+      if (mode === "live" || !Number.isFinite(value) || !jointNamesRef.current.includes(name)) return;
       setValues((prev) => ({ ...prev, [name]: value }));
     },
     [mode],
@@ -152,14 +210,15 @@ export default function useJointStates({ mode, ros, jointNames }) {
 
   const resetJoints = useCallback(() => {
     if (mode === "live") return;
+    const homes = JSON.parse(homeKey);
     setValues((prev) => {
       const next = {};
       Object.keys(prev).forEach((name) => {
-        next[name] = 0;
+        next[name] = Number.isFinite(homes[name]) ? homes[name] : 0;
       });
       return next;
     });
-  }, [mode]);
+  }, [mode, homeKey]);
 
   return { values, timestamps, setJointValue, resetJoints, liveConnected, lastUpdateAt };
 }
