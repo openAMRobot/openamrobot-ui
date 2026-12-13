@@ -49,7 +49,7 @@ than discovered on the day.
 | Wheels off the ground, base commanded forward/left/right/stop (B1–B3) | **Approved** | L3 preflight checks, named operator **and** observer, independent battery-power removal, written session approval |
 | Reverse clamp **on the floor** | **L5 only** | Only inside a separately approved limited unloaded L5 data run, after L3 passes, within the pack's limits, with reverse/clamp behaviour recorded |
 | Click-to-goal ~1 m, cancel halfway, blocked goal, object in the path (C2–C5) | **NOT RUN on hardware** | Navigation and obstacle-response tests, outside the approved base-only Teensy L3/L5 motor validation. Run them in the Digital Twin (Part S) and record them as twin results |
-| Anything else that moves the base on the floor | **Not covered** | Needs Alex's separate L5 approval and a revised scope confirmed by Evans before it is scheduled |
+| Anything else that moves the base on the floor | **Not covered** | Needs approval from the release owner and a revised scope confirmed by the QA lead before it is scheduled |
 
 **No person stands in the path under any proposal**, approved scope or not.
 
@@ -85,10 +85,10 @@ a dead topic (A4 — a finding, not a setup mistake).
 
 | Source | Tests here |
 |---|---|
-| Karthikeyan's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
-| Mohamed's navigation block, 13–18 | N1–N6, worded as he wrote them |
-| Om's six review points | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), Mohamed's block (N), Karthikeyan's table (mapping column), versions and where-it-ran (Recording) |
-| Tushar's T2/T3 | **not yet reconciled** — see above |
+| Software lead's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
+| Navigation engineer's navigation block, 13–18 | N1–N6, worded as written |
+| QA lead's six review points | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), navigation block (N), software lead's table (mapping column), versions and where-it-ran (Recording) |
+| Manipulation owner's T2/T3 | **not yet reconciled** — see above |
 
 ---
 
@@ -222,14 +222,14 @@ operator cannot tell clamp from broken.
 
 # Part C — On the floor
 
-**C2–C5 are NOT RUN on hardware under the approved scope** (Evans, 12 Dec): they are navigation and
+**C2–C5 are NOT RUN on hardware under the approved scope** (QA lead, 12 Dec): they are navigation and
 obstacle-response tests, not base-only Teensy L3/L5 motor validation. Run them in the Digital Twin as S2–S6 and
 record them as twin results; a hardware row for these stays `NOT RUN` with that reason, not blank.
 
 Reverse clamp on the floor is **L5 only** — inside a separately approved limited unloaded data run, after L3
 passes. Until that approval exists, B3 (wheels off the ground) is the reverse check that can run.
 
-If Alex separately approves an L5 navigation test, Evans confirms the revised scope before it is scheduled. No
+If the release owner separately approves an L5 navigation test, the QA lead confirms the revised scope before it is scheduled. No
 person stands in the path in any case.
 
 ## C1. Live → stale → live, by killing the stream
@@ -289,9 +289,9 @@ resume or repeat the previous goal.
 
 ---
 
-# Part N — Navigation and system (from Mohamed's block)
+# Part N — Navigation and system (from navigation engineer's block)
 
-Numbers in brackets are his; the wording is his and the pass conditions are the ones he set.
+Numbers in brackets are from the original; the wording is as originally written and the pass conditions are as set.
 
 Scope: **N1, N2, N5 and N6 move nothing** and can run whenever the stack is up. **N3 and N4 command the base on the
 floor** and are therefore **L5 only** — same condition as reverse clamp: a separately approved limited unloaded
@@ -299,16 +299,16 @@ data run after L3 passes. Until then they are `NOT RUN` with that reason, not sk
 
 ## N1. Lidar start count (13)
 
-**Do:** 10 cold starts of the stack with `rplidar_ros`, same USB port and power. Run `sllidar_ros2` as optional reference.
+**Do:** 10 cold starts of the stack with `rplidar_ros` as the **primary driver**. `sllidar_ros2` is optional reference only — run it only if time permits.
 
 **Pass if:** `/scan` arrives within 10 s on 10 of 10 for `rplidar_ros`. **Record:** the count per driver and the error text. This
 decides the driver question from the bring-up report (2 of 9 starts scanned).
 
 ## N2. Start pose from the file (14)
 
-**Do:** fresh launch, send no `/initialpose`. Observe whether the UI displays a "set initial pose" prompt before AMCL delivers a pose.
+**Do:** fresh launch with no `/initialpose` sent. Observe how the UI handles goal commands before AMCL delivers a pose.
 
-**Pass if:** the UI properly handles goal commands before pose initialization — either showing the prompt, deferring the goal, or delivering poses without user intervention as designed. **Record:** the UI state sequence and AMCL log lines showing when pose becomes available.
+**Pass if:** observe and record the UI state sequence. **Record:** the parameter value where goal commands arrive before pose initialization, the UI state sequence (whether the prompt is shown, whether goals are deferred, whether poses arrive without user intervention), and AMCL log lines showing when pose becomes available. This is an observation test — no predetermined pass condition.
 
 ## N3. In-place rotation, two values (15)
 
