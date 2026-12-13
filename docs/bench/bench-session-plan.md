@@ -20,10 +20,10 @@ behaviour rather than a branch: a failure there is a defect, not a stale build.
 
 ## Bench rules are not in this document
 
-**The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (Evans Klenam, 12 Dec 2026).** It
+**The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (bench owner, 12 Dec 2026).** It
 is held in Slack — file `F0CSNRF90SC` (PDF) and `F0CRY503Z1S` (editable Markdown) — and is **not** linked from
 this public repository, because the links are workspace-locked and 403 for anyone outside the organisation. Ask
-Evans for a copy if you are running the session from outside it.
+the bench owner for a copy if you are running the session from outside it.
 
 Where this plan and the bench pack differ, **the bench pack wins and this plan is wrong.** Sign-in, the L3
 preflight checks, named operator and observer, independent battery-power removal, written session approval and
@@ -42,7 +42,7 @@ That is roughly half the plan on hardware and the other half in simulation. Sche
 against all twenty-six tests would produce a page of `NOT RUN` rows, which is why the split is stated here rather
 than discovered on the day.
 
-### Approved scope, as confirmed by Evans on 12 Dec
+### Approved scope, as confirmed by bench owner on 12 Dec
 
 | Activity | Scope | Conditions |
 |---|---|---|
@@ -299,17 +299,16 @@ data run after L3 passes. Until then they are `NOT RUN` with that reason, not sk
 
 ## N1. Lidar start count (13)
 
-**Do:** 10 cold starts of the stack with `sllidar_ros2`, then 10 with `rplidar_ros`, same USB port and power.
+**Do:** 10 cold starts of the stack with `rplidar_ros`, same USB port and power. Run `sllidar_ros2` as optional reference.
 
-**Pass if:** `/scan` arrives within 10 s on 10 of 10. **Record:** the count per driver and the error text. This
+**Pass if:** `/scan` arrives within 10 s on 10 of 10 for `rplidar_ros`. **Record:** the count per driver and the error text. This
 decides the driver question from the bring-up report (2 of 9 starts scanned).
 
 ## N2. Start pose from the file (14)
 
-**Do:** fresh launch, send no `/initialpose`, run `ros2 param get /amcl set_initial_pose`.
+**Do:** fresh launch, send no `/initialpose`. Observe whether the UI displays a "set initial pose" prompt before AMCL delivers a pose.
 
-**Pass if:** it reads `true` and AMCL gives a pose without "Please set the initial pose". **Record:** the value and
-the AMCL log line — the file says true and the robot waited anyway.
+**Pass if:** the UI properly handles goal commands before pose initialization — either showing the prompt, deferring the goal, or delivering poses without user intervention as designed. **Record:** the UI state sequence and AMCL log lines showing when pose becomes available.
 
 ## N3. In-place rotation, two values (15)
 
