@@ -20,7 +20,7 @@ behaviour rather than a branch: a failure there is a defect, not a stale build.
 
 ## Bench rules are not in this document
 
-**The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (bench owner, 12 Dec 2026).** It
+**The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (confirmed by bench owner on 12 Dec 2026).** It
 is held in Slack — file `F0CSNRF90SC` (PDF) and `F0CRY503Z1S` (editable Markdown) — and is **not** linked from
 this public repository, because the links are workspace-locked and 403 for anyone outside the organisation. Ask
 the bench owner for a copy if you are running the session from outside it.
@@ -85,7 +85,7 @@ a dead topic (A4 — a finding, not a setup mistake).
 
 | Source | Tests here |
 |---|---|
-| Software lead's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
+| Software lead's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence (see PR review comments) | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
 | Navigation engineer's navigation block, 13–18 | N1–N6, worded as written |
 | QA lead's six review points | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), navigation block (N), software lead's table (mapping column), versions and where-it-ran (Recording) |
 | Manipulation owner's T2/T3 | **not yet reconciled** — see above |
@@ -129,8 +129,7 @@ and blue (5.17:1) pass; the dark theme is 9.16:1 and 8.90:1 on `#0d0d11`.
 
 **Do:** with the full stack running, open a shell **without** the `CYCLONEDDS_URI` line and run `ros2 topic list`.
 
-**Pass if:** you can state the exact failure text, and the same command works with the line. The answer belongs to
-openAMRobot/openamr-platform-sw#230 (the stack should carry the limit itself).
+**Pass if:** you can state the exact failure text, and the same command works with the line. The DDS participant limit is tracked in openAMRobot/openamr-platform-sw#230 — the stack should carry this configuration itself instead of requiring it in every shell.
 
 ---
 
@@ -229,8 +228,7 @@ record them as twin results; a hardware row for these stays `NOT RUN` with that 
 Reverse clamp on the floor is **L5 only** — inside a separately approved limited unloaded data run, after L3
 passes. Until that approval exists, B3 (wheels off the ground) is the reverse check that can run.
 
-If the release owner separately approves an L5 navigation test, the QA lead confirms the revised scope before it is scheduled. No
-person stands in the path in any case.
+If the release owner separately approves an L5 navigation test, the QA lead confirms the revised scope before it is scheduled. No person stands in the path in any case.
 
 ## C1. Live → stale → live, by killing the stream
 
@@ -316,8 +314,7 @@ decides the driver question from the bring-up report (2 of 9 starts scanned).
 controller and in the velocity smoother.
 
 **Pass if:** for the value we keep, the turn starts within 1 s and ends at the goal. **Record:**
-`/cmd_vel_smoothed` and `/odom` for both. The comment in `nav2_params.yaml` says 0.5 never started to turn
-(measured 6 Jul); this unit ran 0.5.
+`/cmd_vel_smoothed` and `/odom` for both. Notes from prior testing (6 Jul) with `acc_lim_theta` 0.5 showed no rotation started; this unit's measurement will confirm whether that remains true.
 
 ## N4. Odometry against a tape (16)
 
