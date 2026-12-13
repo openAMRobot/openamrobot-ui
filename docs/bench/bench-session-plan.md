@@ -14,6 +14,11 @@ The order is the amount of risk the test carries:
 Every test states what to do, what makes it pass, and where the result goes. If a test fails, it fails; file it
 with the evidence and move on. Do not re-run a failing test until it looks better.
 
+**Roles, not names, throughout** — the plan outlives staffing: the *platform lead* sets direction and approves scope
+changes; the *release and QA owner* owns CI, releases and the 8-row evidence rows; the *upperbody software owner*
+owns the upper body and supplied the navigation block; the *firmware and electrical owner* owns the firmware and is
+the **bench owner** whose pack governs the session; the *UI review* is the reviewer who raised the six points below.
+
 Tests A2, A3 and C1 are written against `main` as of 12 Dec, which contains the freshness work of #86
 (per-joint timestamps, `partial` as its own state, dimming on a non-current pose) and #87. They exercise shipped
 behaviour rather than a branch: a failure there is a defect, not a stale build.
@@ -49,12 +54,13 @@ than discovered on the day.
 | Wheels off the ground, base commanded forward/left/right/stop (B1–B3) | **Approved** | L3 preflight checks, named operator **and** observer, independent battery-power removal, written session approval |
 | Reverse clamp **on the floor** | **L5 only** | Only inside a separately approved limited unloaded L5 data run, after L3 passes, within the pack's limits, with reverse/clamp behaviour recorded |
 | Click-to-goal ~1 m, cancel halfway, blocked goal, object in the path (C2–C5) | **NOT RUN on hardware** | Navigation and obstacle-response tests, outside the approved base-only Teensy L3/L5 motor validation. Run them in the Digital Twin (Part S) and record them as twin results |
-| Anything else that moves the base on the floor | **Not covered** | Needs approval from the release owner and a revised scope confirmed by the QA lead before it is scheduled |
+| Anything else that moves the base on the floor | **Not covered** | Needs the platform lead's separate approval, and a revised scope confirmed by the firmware and electrical owner, before it is scheduled |
 
 **No person stands in the path under any proposal**, approved scope or not.
 
-Tushar's T2 and T3 scenarios also need reconciling into this plan (review, 12 Dec). I could not find them in the
-organisation's repositories, so they are **not** covered here rather than guessed at.
+The T2 and T3 scenarios also need reconciling into this plan (review, 12 Dec). I could not find them in the
+organisation's repositories, so they are **not** covered here rather than guessed at; whoever owns them can supply
+the link and they join the plan the way the navigation block did.
 
 ## Recording, once at the top of the session
 
@@ -85,10 +91,10 @@ a dead topic (A4 — a finding, not a setup mistake).
 
 | Source | Tests here |
 |---|---|
-| Software lead's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence (see PR review comments) | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
-| Navigation engineer's navigation block, 13–18 | N1–N6, worded as written |
-| QA lead's six review points | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), navigation block (N), software lead's table (mapping column), versions and where-it-ran (Recording) |
-| Manipulation owner's T2/T3 | **not yet reconciled** — see above |
+| Release and QA owner's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence (see PR review comments) | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
+| Upperbody software owner's navigation block, 13–18 | N1–N6, worded as written |
+| Six review points from the UI review | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), navigation block (N), the 8-row table (mapping column), versions and where-it-ran (Recording) |
+| T2/T3 scenarios | **not yet reconciled** — see above |
 
 ---
 
@@ -228,7 +234,7 @@ record them as twin results; a hardware row for these stays `NOT RUN` with that 
 Reverse clamp on the floor is **L5 only** — inside a separately approved limited unloaded data run, after L3
 passes. Until that approval exists, B3 (wheels off the ground) is the reverse check that can run.
 
-If the release owner separately approves an L5 navigation test, the QA lead confirms the revised scope before it is scheduled. No person stands in the path in any case.
+If the platform lead separately approves an L5 navigation test, the firmware and electrical owner confirms the revised scope before it is scheduled. No person stands in the path in any case.
 
 ## C1. Live → stale → live, by killing the stream
 
@@ -287,7 +293,7 @@ resume or repeat the previous goal.
 
 ---
 
-# Part N — Navigation and system (from navigation engineer's block)
+# Part N — Navigation and system (from the upperbody software owner's block)
 
 Numbers in brackets are from the original; the wording is as originally written and the pass conditions are as set.
 
@@ -304,9 +310,15 @@ decides the driver question from the bring-up report (2 of 9 starts scanned).
 
 ## N2. Start pose from the file (14)
 
-**Do:** fresh launch with no `/initialpose` sent. Observe how the UI handles goal commands before AMCL delivers a pose.
+**Do:** fresh launch, send no start pose, run `ros2 param get /amcl set_initial_pose`, then send one goal.
 
-**Pass if:** observe and record the UI state sequence. **Record:** the parameter value where goal commands arrive before pose initialization, the UI state sequence (whether the prompt is shown, whether goals are deferred, whether poses arrive without user intervention), and AMCL log lines showing when pose becomes available. This is an observation test — no predetermined pass condition.
+**Pass if:** nothing here needs to pass — **the start-pose wait is intended on the real robot**, because
+`bringup.launch.py` turns `set_initial_pose` off when `sim:=false` (platform-sw #76). This is a check that the
+behaviour we ship is the behaviour that was designed, not a hunt for a defect.
+
+**Record:** the parameter value (`false` is expected on the robot with `sim:=false`), the UI state sequence while
+goals are sent before AMCL has a pose — whether the prompt is shown, whether goals are deferred, whether a pose
+arrives without the operator setting one — and the AMCL log lines showing when a pose becomes available.
 
 ## N3. In-place rotation, two values (15)
 
