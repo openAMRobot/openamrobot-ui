@@ -26,7 +26,7 @@ behaviour rather than a branch: a failure there is a defect, not a stale build.
 ## Bench rules are not in this document
 
 **The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (confirmed by bench owner on 12 Dec 2026).** It
-is held in Slack — file `F0CSNRF90SC` (PDF) and `F0CRY503Z1S` (editable Markdown) — and is **not** linked from
+is held in Slack, as a PDF and as an editable Markdown, and is **not** linked from
 this public repository, because the links are workspace-locked and 403 for anyone outside the organisation. Ask
 the bench owner for a copy if you are running the session from outside it.
 
@@ -58,9 +58,13 @@ than discovered on the day.
 
 **No person stands in the path under any proposal**, approved scope or not.
 
-The T2 and T3 scenarios also need reconciling into this plan (review, 12 Dec). I could not find them in the
-organisation's repositories, so they are **not** covered here rather than guessed at; whoever owns them can supply
-the link and they join the plan the way the navigation block did.
+The T2 and T3 scenarios are the sim-to-real protocol's (`openamr-upperbody-sw` #103, `docs/sim_to_real_protocol.md`),
+and their mapping to this plan was confirmed on 13 Dec:
+
+| Protocol case | This plan | Note |
+|---|---|---|
+| T2 straight drive | B2 | **Forward only.** Reverse is its own row, B3, and is clamped on the floor (D-19) |
+| T3 | B2, N3, N4 | The floor runs (N3, N4) are **L5 only** and have **not been run yet** — NOT RUN here until an L5 approval exists |
 
 ## Recording, once at the top of the session
 
@@ -94,7 +98,7 @@ a dead topic (A4 — a finding, not a setup mistake).
 | Release and QA owner's 8-row plan: launch, display, Upper Body, localization, navigation, disconnect, stop, evidence (see PR review comments) | S1 (launch), A3 (display), A2 (Upper Body), C6/N2 (localization), C2–C4 (navigation), C1/C7 (disconnect), B1–B3/C5 (stop), results table (evidence) |
 | Upperbody software owner's navigation block, 13–18 | N1–N6, worded as written |
 | Six review points from the UI review | object instead of a person (C5), bench pack reference (above), four groups (A/S/B/C), navigation block (N), the 8-row table (mapping column), versions and where-it-ran (Recording) |
-| T2/T3 scenarios | **not yet reconciled** — see above |
+| T2/T3 scenarios | mapped 13 Dec to the sim-to-real protocol (`openamr-upperbody-sw` #103): T2 → B2 forward only (reverse is B3); T3 → B2, N3, N4. The floor runs (N3, N4) are L5 only and **not yet run** |
 
 ---
 
