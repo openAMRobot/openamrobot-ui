@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-flask \
     python3-serial \
     python3-yaml \
+    ros-${ROS_DISTRO}-action-msgs \
     ros-${ROS_DISTRO}-nav2-msgs \
     ros-${ROS_DISTRO}-nav2-simple-commander \
     ros-${ROS_DISTRO}-rosapi \
@@ -50,6 +51,7 @@ RUN git init -q /tmp/openamr-platform-sw \
 WORKDIR /workspace
 COPY . /workspace
 
+RUN bash scripts/import_ui_interfaces.sh
 RUN bash scripts/build_frontend.sh
 RUN bash scripts/sync_frontend_to_ros.sh
 RUN source /opt/ros/${ROS_DISTRO}/setup.bash && bash scripts/build_ros.sh

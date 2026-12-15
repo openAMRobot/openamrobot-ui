@@ -16,7 +16,7 @@ command topic the UI will publish to, for an actuator). Prefer reusing a
 standard message type (`std_msgs`, `sensor_msgs`, `geometry_msgs`, …) over
 inventing a new one. If nothing standard fits, a custom message can be added
 to
-[`ros2/src/openamr_ui_msgs/msg/`](../../ros2/src/openamr_ui_msgs/msg/)
+[`openamr_ui_msgs/msg/`](https://github.com/openAMRobot/openamrobot-interfaces/tree/50ed777be7990edbd3465f33fd97a158e7e3b88b/ros2/openamr_ui_msgs/msg)
 alongside the existing `ArrayPoseStampedWithCovariance.msg`.
 
 This step happens entirely on the robot/simulation side — this UI workspace

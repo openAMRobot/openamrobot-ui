@@ -566,3 +566,8 @@ and the Playwright route smoke test (Demo Mode); no robot or simulation run.
 ## #68 UI integration inventory (4 December 2026)
 
 Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
+
+## #96 canonical UI interfaces
+
+CI and Docker import the pinned canonical message package before dependency
+resolution or build. The ROS job still builds and tests the UI workspace.

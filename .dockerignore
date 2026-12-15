@@ -19,3 +19,5 @@ ros2/log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+/ros2/src/openamrobot-interfaces/

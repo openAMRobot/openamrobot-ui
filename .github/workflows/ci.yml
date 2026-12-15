@@ -140,6 +140,7 @@ jobs:
           # Apply retries to apt-get update and apt calls made by rosdep.
           printf '%s\n' 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-oamr-ci-retries
           apt-get update
+          bash scripts/import_ui_interfaces.sh
           rosdep update --rosdistro jazzy
           rosdep install --from-paths ros2/src --ignore-src -y --rosdistro jazzy \
             --skip-keys "openamrobot_description ament_python"

@@ -26,3 +26,5 @@ ros2/src/openamr_ui_package/.env
 # Internal scratch/notes — never commit to this public repo
 Untitled
 Untitled.*
+
+/ros2/src/openamrobot-interfaces/
