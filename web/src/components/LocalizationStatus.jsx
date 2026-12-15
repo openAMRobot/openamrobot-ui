@@ -170,7 +170,7 @@ const LocalizationStatus = ({ onSetPoseMode }) => {
             title="Have the robot search the whole map for its position again (drive to help it converge)"
             className={`rounded-lg border px-3 py-1 text-xs transition-colors ${
               isLost
-                ? "border-statusRed text-statusRed hover:bg-statusRed hover:text-white"
+                ? "border-statusRed text-statusRed hover:bg-statusRedSolid hover:text-white"
                 : "border-borderSubtle text-themeTextGray hover:border-themeBlue hover:text-themeBlue"
             } disabled:opacity-50`}
           >

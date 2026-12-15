@@ -566,3 +566,10 @@ and the Playwright route smoke test (Demo Mode); no robot or simulation run.
 ## #68 UI integration inventory (4 December 2026)
 
 Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
+
+## Operator status contrast (12 December 2026)
+
+Darkened status foregrounds on light surfaces and raised dark-theme error
+contrast. White text on solid green and red uses separate, darker fills in both
+themes. The existing violet/pink accents, status labels and controls retain
+their roles. Bench display readability remains to be verified.

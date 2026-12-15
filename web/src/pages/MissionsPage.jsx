@@ -139,7 +139,7 @@ const MissionsPage = () => {
                     {isRunning ? (
                       <button
                         onClick={requestStop}
-                        className="rounded-lg border border-statusRed px-3 py-1 text-xs text-statusRed transition-colors hover:bg-statusRed hover:text-white"
+                        className="rounded-lg border border-statusRed px-3 py-1 text-xs text-statusRed transition-colors hover:bg-statusRedSolid hover:text-white"
                       >
                         Stop
                       </button>

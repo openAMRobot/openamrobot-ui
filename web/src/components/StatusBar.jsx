@@ -89,7 +89,7 @@ const StatusBar = () => {
       <button
         onClick={onSoftwareStop}
         title="Stop (software): engages the platform stop lock and cancels active goals. This is not the hardwired E-stop."
-        className="ml-auto rounded-lg border-2 border-statusRed bg-statusRed/10 px-3 py-1 text-xs font-bold text-statusRed transition-colors hover:bg-statusRed hover:text-white"
+        className="ml-auto rounded-lg border-2 border-statusRed bg-statusRed/10 px-3 py-1 text-xs font-bold text-statusRed transition-colors hover:bg-statusRedSolid hover:text-white"
       >
         {t("Stop (software)")}
       </button>

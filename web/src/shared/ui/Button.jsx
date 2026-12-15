@@ -11,11 +11,11 @@ const Button = ({ children, onBtnClick, type }) => {
     case "danger":
       // Errors, destructive operations, emergency controls — red, reserved.
       cls =
-        "bg-statusRed hover:brightness-110 active:brightness-95 text-white border border-statusRed";
+        "bg-statusRedSolid hover:brightness-110 active:brightness-95 text-white border border-statusRed";
       break;
     case "success":
       cls =
-        "bg-statusGreen hover:brightness-110 active:brightness-95 text-white border border-statusGreen";
+        "bg-statusGreenSolid hover:brightness-110 active:brightness-95 text-white border border-statusGreen";
       break;
     case "gradient":
       // Reserved for the single highest-emphasis action on a screen (e.g. a
