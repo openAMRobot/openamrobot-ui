@@ -320,3 +320,17 @@ failures and one error; the fixed helper passes all nine. No ROS, Docker,
 web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
+
+## Link-loss tests for manual drive (RC2-U02, release criterion R4)
+
+Adds `web/src/shared/motion/linkLoss.test.jsx`, three tests using the real
+`MotionBridge` and the real `/ui/cmd_vel` publisher: a rosbridge drop while a
+control is held stops publishing with no zero; a reconnect does not replay
+the dropped hold; a stop lock silent for more than 1 s stops publishing and
+reads unknown. Tests only, no behaviour change.
+
+Evidence: Jest, 23 suites and 239 tests pass locally (was 22 and 236). The
+tests fail only when every guard layer is removed together (gate check in
+`publish()`, hold drop on gate close, hold drop in `tick`, `releaseAll` in
+`MotionBridge`); each layer alone is covered by the others. Not run against
+simulation, a real rosbridge or a robot.
