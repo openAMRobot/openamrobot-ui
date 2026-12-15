@@ -68,6 +68,7 @@ FORBIDDEN_SERVICES = (
 # keys, nav2d.js TOPICS keys (prefix "nav2d."), or literal names. The issue
 # lists file:line for each.
 WEB_APP_USES = {
+    'ROBOT_DESCRIPTION_TOPIC': {'sub'},
     'UI_CMD_VEL_TOPIC': {'pub'},
     'GOAL_POSE_TOPIC': {'pub'},
     'INITIAL_POSE_TOPIC': {'pub'},
@@ -394,3 +395,9 @@ def test_introspection_does_not_grant_unlisted_topic_access():
     assert not _allowed('/unlisted_topic', bridge['topics_pub_glob'])
     assert not _allowed('/unlisted_topic', bridge['topics_sub_glob'])
     assert rosapi['params_glob'] == []
+
+
+def test_description_subscription_never_authorizes_publication():
+    _, globs, _ = _effective_globs()
+    assert _allowed('/robot_description', globs['topics_sub_glob'])
+    assert not _allowed('/robot_description', globs['topics_pub_glob'])
