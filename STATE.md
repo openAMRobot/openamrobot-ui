@@ -576,5 +576,9 @@ default) as a joint position. `RobotDescriptionPage` now passes the same
 fills only for fresh joints, so a missing or stale joint shows Unknown.
 Description Mode keeps the "Model position" label (from #55) and shows the
 local value, or Unknown when there is none; no zero default in either mode.
-Evidence: Jest (3 new tests in `ComponentInspector.test.jsx`, which fail when
-the `?? 0` default is restored; full suite passes); no robot or simulation run.
+A mimic joint that `/joint_states` does not report under its own name shows
+Unknown in Live Mode; its value is not computed from the source joint (review
+on #97), and the "Mimic relationship" row still names the source.
+Evidence: Jest (4 new tests in `ComponentInspector.test.jsx`; the first three
+fail when the `?? 0` default is restored, the fourth pins the mimic behaviour;
+full suite passes); no robot or simulation run.

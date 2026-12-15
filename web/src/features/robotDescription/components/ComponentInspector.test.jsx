@@ -20,6 +20,17 @@ const joint = {
 const ROBOT = { joints: { joint_a: joint }, links: {} };
 const SELECTED = { kind: "joint", name: "joint_a" };
 
+// A gripper: finger_b has no motor of its own, it mimics finger_a.
+const fingerA = { ...joint, urdfName: "finger_a" };
+const fingerB = {
+  ...joint,
+  urdfName: "finger_b",
+  mimicJoint: "finger_a",
+  multiplier: 1,
+  offset: 0,
+};
+const GRIPPER = { joints: { finger_a: fingerA, finger_b: fingerB }, links: {} };
+
 const renderInspector = (mode, jointValues) =>
   render(<ComponentInspector robot={ROBOT} selected={SELECTED} mode={mode} jointValues={jointValues} />);
 
@@ -41,4 +52,20 @@ describe("ComponentInspector joint position", () => {
     expect(screen.getByText("Model position")).toBeInTheDocument();
     expect(screen.queryByText(/0\.000 rad/)).toBeNull();
   });
+  it("shows Unknown for a mimic joint that was not reported, even when its source was", () => {
+    // Decision from the #97 review: show only what /joint_states reported.
+    // Do not compute a mimic joint's value from its source joint.
+    render(
+      <ComponentInspector
+        robot={GRIPPER}
+        selected={{ kind: "joint", name: "finger_b" }}
+        mode="live"
+        jointValues={{ finger_a: 0.5 }}
+      />
+    );
+    expect(screen.getByText("Unknown")).toBeInTheDocument();
+    expect(screen.getByText(/mimics "finger_a"/)).toBeInTheDocument();
+    expect(screen.queryByText(/0\.500 rad/)).toBeNull();
+  });
 });
+
