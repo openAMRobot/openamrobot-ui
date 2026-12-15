@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 
 import ComponentInspector from "./ComponentInspector";
+import * as THREE from "three";
 
 // ui#93: the inspector must not state a joint position the robot never reported.
 // A joint with no value reads "Unknown", never "0.000 rad".
@@ -14,7 +15,7 @@ const joint = {
   angle: 0, // the URDF loader's default; must NOT be shown as a reading
   axis: { x: 0, y: 0, z: 1 },
   position: { x: 0, y: 0, z: 0 },
-  quaternion: { x: 0, y: 0, z: 0, w: 1, _onChange: () => {} },
+  quaternion: new THREE.Quaternion(),
   children: [],
 };
 const ROBOT = { joints: { joint_a: joint }, links: {} };
@@ -50,6 +51,7 @@ describe("ComponentInspector joint position", () => {
   it("labels it Model position in description mode and does not invent a zero", () => {
     renderInspector("description", {});
     expect(screen.getByText("Model position")).toBeInTheDocument();
+    expect(screen.getByText("Unknown")).toBeInTheDocument();
     expect(screen.queryByText(/0\.000 rad/)).toBeNull();
   });
   it("shows Unknown for a mimic joint that was not reported, even when its source was", () => {
