@@ -566,3 +566,15 @@ and the Playwright route smoke test (Demo Mode); no robot or simulation run.
 ## #68 UI integration inventory (4 December 2026)
 
 Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
+
+## Proposed PR 2 telemetry fixture (30 November 2026)
+
+Prepared from main edaee3b4a1a0c24fe8c3c0df77b4805c71ef2e59 using the prior
+local PR 2/3 preparation. This draft contains only read-only synthetic
+telemetry/readiness UI and its separate loopback preview; production routes,
+Config/Demo Mode, backend/ROS callers and command paths are unchanged.
+Missing/stale/disconnected values stay unknown; explicit fixture labels avoid
+claiming readiness or physical data. Existing toolchain dependencies are reused.
+CI adds state controls and isolated browser checks with retained evidence.
+Owner adoption and approved producer/runtime contracts are required before
+production integration. It does not establish robot or safety acceptance.
