@@ -566,3 +566,15 @@ and the Playwright route smoke test (Demo Mode); no robot or simulation run.
 ## #68 UI integration inventory (4 December 2026)
 
 Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
+
+## #93 ComponentInspector joint position (15 December 2026)
+
+`ComponentInspector` no longer shows `joint.angle ?? 0` (the URDF loader's
+default) as a joint position. `RobotDescriptionPage` now passes the same
+`jointValues` and `mode` it gives `JointSliderPanel`. Live Mode labels the row
+"Reported position" and reads `jointValues[name]`, which `currentJointValues`
+fills only for fresh joints, so a missing or stale joint shows Unknown.
+Description Mode keeps the "Model position" label (from #55) and shows the
+local value, or Unknown when there is none; no zero default in either mode.
+Evidence: Jest (3 new tests in `ComponentInspector.test.jsx`, which fail when
+the `?? 0` default is restored; full suite passes); no robot or simulation run.
