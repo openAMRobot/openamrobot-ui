@@ -52,7 +52,7 @@ to a struct. Most messages used here come from standard ROS 2 packages
 (`geometry_msgs/Twist`, `nav_msgs/OccupancyGrid`, `std_msgs/String`, and so
 on). When the standard types aren't enough, this workspace defines its own in
 a dedicated message package:
-[`ros2/src/openamr_ui_msgs/msg/`](../../ros2/src/openamr_ui_msgs/msg/).
+[`openamr_ui_msgs/msg/`](https://github.com/openAMRobot/openamrobot-interfaces/tree/50ed777be7990edbd3465f33fd97a158e7e3b88b/ros2/openamr_ui_msgs/msg).
 
 Example: a `geometry_msgs/TwistStamped` message (the type carried on
 `/ui/cmd_vel`) has a `header` with a time stamp and a `twist` with two
