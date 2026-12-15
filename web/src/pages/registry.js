@@ -16,6 +16,7 @@ import SchedulerPage from "./SchedulerPage";
 import MissionsPage from "./MissionsPage";
 import ConfigPage from "./ConfigPage";
 import ReportingPage from "./ReportingPage";
+import BasePage from "./BasePage";
 
 /**
  * Single source of truth for every top-level page. Header.jsx's sidebar/
@@ -39,6 +40,7 @@ export const PAGE_REGISTRY = [
   { path: "/robot", label: "Robot", icon: "robot", component: RobotDescriptionPage },
   { path: "/devices", label: "Devices", icon: "devices", component: DevicesPage },
   { path: "/health", label: "Health", icon: "health", component: HealthPage },
+  { path: "/base", label: "Base", icon: "base", component: BasePage },
   { path: "/metrics", label: "Metrics", icon: "metrics", component: MetricsPage },
   { path: "/recordings", label: "Recordings", icon: "recordings", component: RecordingsPage },
   { path: "/events", label: "Events", icon: "events", component: EventsPage },

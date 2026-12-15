@@ -320,3 +320,25 @@ failures and one error; the fixed helper passes all nine. No ROS, Docker,
 web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
+
+## Base page on the proposed I8 BaseStatus (RC2-U05e)
+
+Adds a read-only Base page at `/base`, a pure adapter
+`web/src/shared/base/baseStatusAdapter.js` and fixtures under
+`web/src/shared/base/testing/`. The message is the PROPOSED
+`openamr_base_msgs/BaseStatus` (openamrobot-interfaces draft PR #38, not on
+main), so the page carries a "Proposed contract" banner.
+
+- Not connected: there is no `/base/status` subscription and no rosbridge
+  allowlist entry. The routed page always shows "No data" and Unknown. The
+  subscription waits for the owner to accept the contract.
+- Adapter rules: freshness from local receipt time (stale after 0.5 s); the
+  first message is a retained snapshot and is not live until a further one
+  arrives; every enum 0 reads Unknown; unsupported contract version and
+  malformed messages are failures, not Unknown; duplicate and out-of-order
+  messages are ignored with uint32 wrap; INHIBITED reads as a software stop.
+- Not on the page: CAN bus health, range values and the drive option A or B are
+  not in BaseStatus, so they are not shown.
+- Evidence: Jest, 24 suites and 260 tests pass locally (was 22 and 236). Not
+  run against simulation, a real rosbridge or a robot. Display only; not a
+  safety function.
