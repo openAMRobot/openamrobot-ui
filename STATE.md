@@ -579,6 +579,6 @@ local value, or Unknown when there is none; no zero default in either mode.
 A mimic joint that `/joint_states` does not report under its own name shows
 Unknown in Live Mode; its value is not computed from the source joint (review
 on #97), and the "Mimic relationship" row still names the source.
-Evidence: Jest (4 new tests in `ComponentInspector.test.jsx`; the first three
-fail when the `?? 0` default is restored, the fourth pins the mimic behaviour;
-full suite passes); no robot or simulation run.
+Evidence: Jest (4 new tests in `ComponentInspector.test.jsx`, including one
+that pins the mimic behaviour; all four fail when the `?? 0` default is
+restored; full suite passes); no robot or simulation run.
