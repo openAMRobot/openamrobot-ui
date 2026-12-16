@@ -566,3 +566,12 @@ and the Playwright route smoke test (Demo Mode); no robot or simulation run.
 ## #68 UI integration inventory (4 December 2026)
 
 Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
+
+## 16 December bench follow-up
+
+Separate bridge connection from fresh robot status. On link loss, clear live
+navigation and reconcile status when telemetry returns. Clear goal markers on
+terminal outcomes and show when a backend abort followed Stop (software).
+Docking availability follows the existing status heartbeat. The Laser layer
+reports when it has no drawable scan. Route editing keeps waypoint previews,
+accepts underscore names, and republishes saved waypoints after a save.

@@ -139,3 +139,34 @@ describe("missions, programs and the stop lock", () => {
     expect(goalsSent()).toHaveLength(0);
   });
 });
+
+it("enables docking only while a platform docking status is fresh", () => {
+  setConnection("connected");
+  setLockState("released");
+  render(withRos(<DockingControl compact />));
+  const dock = screen.getByRole("button", { name: /^Dock$/ });
+  expect(dock.disabled).toBe(true);
+  expect(screen.getByText(/Docking status unavailable/)).toBeTruthy();
+  expect(mock.topicsNamed(AppConfig.DOCK_TRIGGER_TOPIC)[0].published).toHaveLength(0);
+
+  act(() => mock.topicsNamed(AppConfig.DOCK_TRIGGER_STATUS_TOPIC)[0].emit({ data: "idle" }));
+  expect(dock.disabled).toBe(false);
+
+  act(() => jest.advanceTimersByTime(7000));
+  expect(dock.disabled).toBe(true);
+  fireEvent.click(dock);
+  expect(mock.topicsNamed(AppConfig.DOCK_TRIGGER_TOPIC)[0].published).toHaveLength(0);
+});
+
+it.each([4, 5, 6])("clears the Map marker for terminal goal status %s", (status) => {
+  setConnection("connected");
+  setLockState("released");
+  window.NAV2D.clearGoalPose = jest.fn();
+  render(withRos(<MapPage />));
+  window.NAV2D.clearGoalPose.mockClear();
+
+  act(() => mock.topicsNamed(AppConfig.NAV_STATUS_TOPIC).forEach((topic) =>
+    topic.emit({ status_list: [{ status, goal_info: { goal_id: { uuid: [1, 2, 3] } } }] }),
+  ));
+  expect(window.NAV2D.clearGoalPose).toHaveBeenCalledTimes(1);
+});

@@ -48,6 +48,20 @@ const OPACITY = [
 const MapLayers = () => {
   const [visible, setVisible] = useState(DEFAULT_VISIBLE);
   const [opacity, setOpacity] = useState(DEFAULT_OPACITY);
+  const [hasLaserData, setHasLaserData] = useState(false);
+
+  useEffect(() => {
+    if (!visible.scan) return;
+    const update = () => {
+      const lastDrawn = window.NAV2D?.scanLastDrawnAt;
+      const fresh = lastDrawn != null && performance.now() - lastDrawn <= 2000;
+      setHasLaserData(fresh);
+      if (!fresh) window.NAV2D?.scanShape?.graphics.clear();
+    };
+    update();
+    const timer = setInterval(update, 500);
+    return () => clearInterval(timer);
+  }, [visible.scan]);
 
   useEffect(() => {
     if (!window.NAV2D) return;
@@ -99,6 +113,11 @@ const MapLayers = () => {
         </button>
       </div>
 
+      {visible.scan && !hasLaserData && (
+        <p role="status" className="mb-1 text-[10px] text-themeTextGray">
+          No scan data in the map frame
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 xl:grid-cols-4">
         {OPACITY.map(([key, label, title]) => (
           <label
