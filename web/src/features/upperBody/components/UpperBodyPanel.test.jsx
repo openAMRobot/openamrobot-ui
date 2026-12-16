@@ -43,7 +43,10 @@ const renderPanel = (feed, nowMs, props = {}) =>
   render(<UpperBodyPanel positions={feed.positions} freshness={feed.freshness(nowMs)} {...props} />);
 
 const group = (id) => screen.getByTestId(`joint-group-${id}`);
-const jointRow = (groupId, joint) => within(group(groupId)).getByText(joint).closest("li");
+const jointRow = (groupId, joint) =>
+  within(group(groupId))
+    .getAllByRole("listitem")
+    .find((row) => row.textContent.startsWith(joint));
 
 describe("UpperBodyPanel", () => {
   it("reads not reported everywhere before any message, with no number", () => {
