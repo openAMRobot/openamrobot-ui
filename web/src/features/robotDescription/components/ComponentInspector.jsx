@@ -42,7 +42,7 @@ function describeGeometryGroup(group, meshesReady) {
 
 const tempEuler = new THREE.Euler();
 
-const JointInfo = ({ joint }) => {
+const JointInfo = ({ joint, jointValues = {}, mode }) => {
   const name = joint.urdfName || joint.name;
   const parentLink = joint.parent?.isURDFLink ? joint.parent.urdfName || joint.parent.name : "—";
   const childLink = joint.children.find((c) => c.isURDFLink);
@@ -51,7 +51,9 @@ const JointInfo = ({ joint }) => {
   const isContinuous = joint.jointType === "continuous";
   const isPrismatic = joint.jointType === "prismatic";
   const range = jointRange(joint);
-  const angle = joint.angle ?? 0;
+  const isLive = mode === "live";
+  // ui#93: never default to 0. A joint with no value is "Unknown" in both modes.
+  const angle = jointValues[name];
   const rpy = tempEuler.setFromQuaternion(joint.quaternion, "ZYX");
   const isMimic = Boolean(joint.mimicJoint);
 
@@ -62,7 +64,7 @@ const JointInfo = ({ joint }) => {
       <Row label="Parent link">{parentLink}</Row>
       <Row label="Child link">{childLinkName}</Row>
       <Row label="Joint axis">{isFixed ? "n/a (fixed)" : fmtVec(joint.axis, 2)}</Row>
-      <Row label="Model position">
+      <Row label={isLive ? "Reported position" : "Model position"}>
         {isFixed ? "n/a (fixed)" : jointPositionText(joint.jointType, angle)}
       </Row>
       <Row label="Lower / upper limit">
@@ -96,7 +98,7 @@ const JointInfo = ({ joint }) => {
   );
 };
 
-const ComponentInspector = ({ robot, selected, meshesReady }) => {
+const ComponentInspector = ({ robot, selected, meshesReady, jointValues = {}, mode }) => {
   if (!robot || !selected) {
     return (
       <DashboardCard className="p-3">
@@ -130,7 +132,7 @@ const ComponentInspector = ({ robot, selected, meshesReady }) => {
         {selected.kind === "link" ? (
           <LinkFields link={node} meshesReady={meshesReady} />
         ) : (
-          <JointInfo joint={node} />
+          <JointInfo joint={node} jointValues={jointValues} mode={mode} />
         )}
       </div>
     </DashboardCard>

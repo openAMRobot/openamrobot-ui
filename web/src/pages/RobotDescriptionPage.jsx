@@ -202,7 +202,13 @@ const RobotDescriptionPage = () => {
             freshness={upperBodyFreshness.lift}
             limits={liftBounds}
           />
-          <ComponentInspector robot={robot} selected={selected} meshesReady={status.stage === "ready"} />
+          <ComponentInspector
+            robot={robot}
+            selected={selected}
+            meshesReady={status.stage === "ready"}
+            jointValues={jointValues}
+            mode={mode}
+          />
           <div className="h-[360px] min-w-0">
             <JointSliderPanel
               robot={robot}
