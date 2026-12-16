@@ -23,6 +23,28 @@ Tests A2, A3 and C1 are written against `main` as of 12 Dec, which contains the 
 (per-joint timestamps, `partial` as its own state, dimming on a non-current pose) and #87. They exercise shipped
 behaviour rather than a branch: a failure there is a defect, not a stale build.
 
+## The first session — 15 December 2026
+
+This plan was the base document for the first rc.1 + operator UI session on the Release 1 robot (rc.1 `2ac40702`,
+UI `main` at `8b50f1a6`). Report and evidence: [rc.1 bench report, 15 Dec](https://drive.google.com/drive/folders/1MokZCCxFAHqHvxS-LBokNa03Smcbq9YL?usp=drive_link).
+
+What the session said about the plan:
+
+- The wheels-up and floor runs confirmed the order: manual drive, Stop (software), Resume, cancel and
+  click-to-goal behaved as written. The **first Resume is refused** after a stack start — platform-sw #236 —
+  and pressing it a second time releases the lock (B1).
+- **The robot has no battery switch.** Floor tests ran with the software Stop only, which this plan says is not
+  an E-stop. No further floor navigation until a hardware cut-off exists — the release and QA owner's position of
+  16 Dec; the platform lead and the bench owner decide.
+- **A failed goal does not stop the controller.** After "no valid path found" the robot kept the old path and
+  touched the whiteboard (C4, contact). Under investigation on platform-sw.
+- **Link loss during a goal** (C7): the robot finishes the goal; nothing cancels it on disconnect. A decision for
+  the platform lead and the bench owner, not yet taken.
+- The RPLIDAR S3 brought its own power and scan-mode requirements (N1); they are in the report and not repeated here.
+
+UI findings from the session are filed as openamrobot-ui #100–#110, and the Health Centre status-profile cause as
+openamr-platform-sw #250.
+
 ## Bench rules are not in this document
 
 **The controlling procedure is the bench pack: "Teensy L3 powered bench plan" (confirmed by bench owner on 12 Dec 2026).** It
