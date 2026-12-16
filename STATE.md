@@ -591,3 +591,6 @@ terminal outcomes and show when a backend abort followed Stop (software).
 Docking availability follows the existing status heartbeat. The Laser layer
 reports when it has no drawable scan. Route editing keeps waypoint previews,
 accepts underscore names, and republishes saved waypoints after a save.
+
+Layer controls pair each opacity slider with its visibility toggle. Manual
+drive surfaces the platform reverse restriction when reverse is requested.

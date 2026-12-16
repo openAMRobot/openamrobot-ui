@@ -37,14 +37,6 @@ const TOGGLES = [
   ["robotTrail", "Trail"],
 ];
 
-const OPACITY = [
-  ["costmap", "Obstacles (wide)", COSTMAP_GLOBAL_TITLE],
-  ["costmapLocal", "Obstacles (near)", COSTMAP_LOCAL_TITLE],
-  ["scan", "Laser"],
-  ["path", "Path"],
-  ["robotTrail", "Trail"],
-];
-
 const MapLayers = () => {
   const [visible, setVisible] = useState(DEFAULT_VISIBLE);
   const [opacity, setOpacity] = useState(DEFAULT_OPACITY);
@@ -75,75 +67,67 @@ const MapLayers = () => {
 
   return (
     <div className="dashboard-card px-3 py-2 font-[RobotoMono]" data-tour="map-layers">
-      <div className="mb-1.5 flex items-center gap-3">
-        <p className="shrink-0 text-xs uppercase tracking-wider text-themeTextGray">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 id="map-layers-heading" className="text-xs uppercase tracking-wider text-themeTextGray">
           Layers
-        </p>
-        <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 sm:grid-cols-5 xl:grid-cols-9">
-          {TOGGLES.map(([key, label, title]) => (
-            <label
-              key={key}
-              title={title}
-              className={`flex min-h-[24px] items-center gap-1.5 rounded-md px-2 py-0.5 text-xs ${
-                visible[key]
-                  ? "bg-themeBlue/10 text-themeBlue"
-                  : "bg-bgSurface text-themeTextGray"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={visible[key]}
-                onChange={(e) =>
-                  setVisible((prev) => ({ ...prev, [key]: e.target.checked }))
-                }
-                className="accent-themeBlue"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
+        </h2>
         <button
+          type="button"
           onClick={() => {
             setVisible(DEFAULT_VISIBLE);
             setOpacity(DEFAULT_OPACITY);
           }}
-          className="shrink-0 text-[10px] font-semibold text-themeBlue hover:underline"
+          className="text-xs font-semibold text-themeBlue hover:underline"
         >
-          Reset
+          Reset layers
         </button>
       </div>
 
-      {visible.scan && !hasLaserData && (
-        <p role="status" className="mb-1 text-[10px] text-themeTextGray">
-          No scan data in the map frame
-        </p>
-      )}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1 xl:grid-cols-4">
-        {OPACITY.map(([key, label, title]) => (
-          <label
+      <div role="group" aria-labelledby="map-layers-heading" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        {TOGGLES.map(([key, label, title]) => (
+          <div
             key={key}
             title={title}
-            className="text-[10px] uppercase text-themeTextGray"
+            className={`min-w-0 rounded-lg px-2 py-1.5 ${visible[key] ? "bg-themeBlue/10" : "bg-bgSurface"}`}
           >
-            <div className="flex justify-between">
-              <span>{label}</span>
-              <span>{Math.round(opacity[key] * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min="0.05"
-              max="1"
-              step="0.05"
-              value={opacity[key]}
-              onChange={(e) =>
-                setOpacity((prev) => ({
-                  ...prev,
-                  [key]: parseFloat(e.target.value),
-                }))
-              }
-              className="w-full accent-themeBlue"
-            />
-          </label>
+            <label className="flex min-h-[24px] items-center gap-1.5 text-xs text-textWhiteHover">
+              <input
+                type="checkbox"
+                checked={visible[key]}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setVisible((prev) => ({ ...prev, [key]: checked }));
+                }}
+                className="accent-themeBlue"
+              />
+              {label}
+            </label>
+            {key in opacity && (
+              <div className="flex items-center gap-2">
+                <input
+                  aria-label={`${label} opacity`}
+                  type="range"
+                  min="5"
+                  max="100"
+                  step="1"
+                  value={Math.round(opacity[key] * 100)}
+                  onChange={(e) => {
+                    const value = Number(e.target.value) / 100;
+                    setOpacity((prev) => ({ ...prev, [key]: value }));
+                  }}
+                  className="min-w-0 flex-1 accent-themeBlue"
+                />
+                <span className="w-9 text-right text-[10px] tabular-nums text-themeTextGray">
+                  {Math.round(opacity[key] * 100)}%
+                </span>
+              </div>
+            )}
+            {key === "scan" && visible.scan && !hasLaserData && (
+              <p role="status" className="mt-1 text-[10px] text-themeTextGray">
+                No scan data in the map frame
+              </p>
+            )}
+          </div>
         ))}
       </div>
     </div>
