@@ -582,3 +582,17 @@ on #97), and the "Mimic relationship" row still names the source.
 Evidence: Jest (4 new tests in `ComponentInspector.test.jsx`, including one
 that pins the mimic behaviour; all four fail when the `?? 0` default is
 restored; full suite passes); no robot or simulation run.
+
+## Link-loss tests for manual drive (RC2-U02, release criterion R4)
+
+Adds `web/src/shared/motion/linkLoss.test.jsx`, three tests using the real
+`MotionBridge` and the real `/ui/cmd_vel` publisher: a rosbridge drop while a
+control is held stops publishing with no zero; a reconnect does not replay
+the dropped hold; a stop lock silent for more than 1 s stops publishing and
+reads unknown. Tests only, no behaviour change.
+
+Evidence: Jest, 32 suites and 259 tests pass locally (was 31 and 256). The
+tests fail only when every guard layer is removed together (gate check in
+`publish()`, hold drop on gate close, hold drop in `tick`, `releaseAll` in
+`MotionBridge`); each layer alone is covered by the others. Not run against
+simulation, a real rosbridge or a robot.
