@@ -320,3 +320,22 @@ failures and one error; the fixed helper passes all nine. No ROS, Docker,
 web build, simulation or hardware run was performed locally for this fix.
 #48 merged on 10 Nov 2026 as 51b4af3, owned by the platform lead. #51 incorporates the fix by merging `ui/ci`; integration candidate
 #56 must be rebuilt by its owner to include it.
+
+## Capture strip component (RC2-U05f)
+
+Adds `web/src/features/recordings/CaptureStrip.jsx` and the pure rules in
+`captureStrip.js`: episode label, stream health, Record and Stop, link to
+`/recordings`. It uses the existing Flask recordings API only.
+
+- Not mounted on any page. The Upper Body page (ui #86) is not on this branch,
+  and the plan's "Recorder service" (LeRobot, C9, RC2-D09) is not defined in
+  this repository. The strip does not claim LeRobot support.
+- Stream health is an input from whoever mounts the strip. With none, every
+  stream is Unknown and Record stays off. Record needs every stream fresh, a
+  valid label, an explicit non-empty topic list (never all topics), a known
+  idle recorder, and no recording in progress.
+- Stop is available whenever the recorder reports a recording, whatever the
+  stream health. Nothing starts on mount, poll or reconnect. A failed status
+  request shows Unknown, never idle.
+- Evidence: Jest, 24 suites and 255 tests pass locally (was 22 and 236). Not
+  run against the Flask backend, `ros2 bag`, simulation or a robot.
