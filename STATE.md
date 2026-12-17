@@ -594,3 +594,20 @@ accepts underscore names, and republishes saved waypoints after a save.
 
 Layer controls pair each opacity slider with its visibility toggle. Manual
 drive surfaces the platform reverse restriction when reverse is requested.
+
+## Upper Body panel component tests (16 December 2026)
+
+First component tests for `CandidateModelBanner`, `LiftPanel` and
+`UpperBodyPanel`; no production code changed. Freshness is built with the real
+`createFreshnessTracker(JOINT_GROUPS)` and fake timestamps, as the page's hook
+does, so renaming a tracker state breaks a test. Pinned: not reported,
+measuring, updating, partial (missing, invalid, stale joints) and stale with
+age; no number for a missing or non-finite value; the lift readout, nearest
+stop and outside-limits alert; the expected tone for each freshness state
+(blue updating, yellow partial or stale, gray measuring or not reported, never
+green); configuration identity unknown unless every field is reported, and the
+hp25 flag; the banner lists placeholder links only when there are some and says
+the model is not accepted.
+Evidence: Jest (30 new tests in 3 files; each of 8 deliberate breakages of the
+components or the tracker, and each of 5 freshness tone changes, fails at least
+one; full suite passes); no robot or simulation run.
