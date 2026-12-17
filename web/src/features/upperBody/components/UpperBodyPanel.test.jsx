@@ -122,13 +122,32 @@ describe("UpperBodyPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("never shows freshness in a green OK tone", () => {
-    const feed = createFeed();
-    feed.sendEvery(LEFT_ARM, valuesFor(LEFT_ARM), 0, 300);
-    renderPanel(feed, 350);
+  describe("freshness tone: neutral or warning, never a green OK", () => {
+    // One feed at 1050 ms puts every group in a different state.
+    const gripper = (side) => JOINT_GROUPS.find((g) => g.id === `${side}Gripper`).joints;
+    const allStatesFeed = () => {
+      const feed = createFeed();
+      feed.sendEvery(LEFT_ARM, valuesFor(LEFT_ARM), 0, 1000); // updating
+      feed.send([LIFT_JOINT], [0.2], 1000); // measuring: one interval only
+      feed.send([LIFT_JOINT], [0.2], 1040);
+      feed.sendEvery([gripper("left")[0]], [0.01], 0, 1000); // partial: second finger missing
+      feed.sendEvery(gripper("right"), valuesFor(gripper("right"), 0.01), 0, 300); // stale
+      return feed; // rightArm: not reported
+    };
 
-    const label = within(group("leftArm")).getByText("Updating, measured period 100 ms");
-    expect(label.className).not.toMatch(/green/i);
+    it.each([
+      ["leftArm", /^Updating/, "text-themeBlue"],
+      ["lift", /^Measuring publish rate$/, "text-themeTextGray"],
+      ["leftGripper", /^Partial/, "text-statusYellow"],
+      ["rightGripper", /^Stale/, "text-statusYellow"],
+      ["rightArm", /^Not reported$/, "text-themeTextGray"],
+    ])("%s reads %s in %s", (groupId, text, tone) => {
+      renderPanel(allStatesFeed(), 1050);
+
+      const label = within(group(groupId)).getByText(text);
+      expect(label).toHaveClass(tone);
+      expect(label.className).not.toMatch(/green/i);
+    });
   });
 
   it("states that provenance is not reported and the configuration is unknown by default", () => {

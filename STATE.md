@@ -591,9 +591,11 @@ First component tests for `CandidateModelBanner`, `LiftPanel` and
 does, so renaming a tracker state breaks a test. Pinned: not reported,
 measuring, updating, partial (missing, invalid, stale joints) and stale with
 age; no number for a missing or non-finite value; the lift readout, nearest
-stop and outside-limits alert; no green tone; configuration identity unknown
-unless every field is reported, and the hp25 flag; the banner lists
-placeholder links only when there are some and says the model is not accepted.
-Evidence: Jest (26 new tests in 3 files; each of 8 deliberate breakages of the
-components or the tracker fails at least one; full suite passes); no robot or
-simulation run.
+stop and outside-limits alert; the expected tone for each freshness state
+(blue updating, yellow partial or stale, gray measuring or not reported, never
+green); configuration identity unknown unless every field is reported, and the
+hp25 flag; the banner lists placeholder links only when there are some and says
+the model is not accepted.
+Evidence: Jest (30 new tests in 3 files; each of 8 deliberate breakages of the
+components or the tracker, and each of 5 freshness tone changes, fails at least
+one; full suite passes); no robot or simulation run.
