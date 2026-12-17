@@ -61,6 +61,15 @@ describe("on-screen joystick", () => {
     expect(otherVelocityTopics()).toEqual([]);
   });
 
+  it("explains a reverse request until the stick is released", () => {
+    openMotionGate();
+    render(<JoystickComponent />);
+    act(() => joystickProps.move({ x: 0, y: -0.5 }));
+    expect(screen.getByRole("status").textContent).toContain("The platform may clamp it to zero");
+    act(() => joystickProps.stop());
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("is disabled, says why, and publishes nothing while the clock is not synced", () => {
     openMotionGate();
     unsyncClock();

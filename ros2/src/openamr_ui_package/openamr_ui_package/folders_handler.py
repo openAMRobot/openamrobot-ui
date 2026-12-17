@@ -414,6 +414,8 @@ class UIFoldersHandler(Node):
             self._pub(f"{len(self.WPs)} waypoints saved")
             self.set_cur_route(path_to_route)
             del self.WPs[:]
+            self.read_wp()
+            self.poseArray_publisher.publish(self.convert_PoseWithCovArray_to_PoseArrayCov(self.waypoints))
             self._pub_nav_data()
         except Exception as e:
             self.get_logger().info(f"Error in save_route_func: {e}")
