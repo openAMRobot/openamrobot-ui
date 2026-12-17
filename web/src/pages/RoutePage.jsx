@@ -22,7 +22,7 @@ const removeCsv = (data) => {
   if (Array.isArray(data)) {
     return data.map((item) => {
       if (typeof item === "string") {
-        return item.replace(".csv", "");
+        return item.replace(/\.csv$/, "");
       }
       return removeCsv(item);
     });
@@ -35,24 +35,6 @@ const removeCsv = (data) => {
   }
   return data;
 };
-
-function replaceUnderscoresInKeysAndValues(obj) {
-  if (Array.isArray(obj)) {
-    return obj.map((item) => replaceUnderscoresInKeysAndValues(item));
-  } else if (typeof obj === "object" && obj !== null) {
-    const newObj = {};
-    for (const key in obj) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        const newKey = key.replace(/_/g, " ");
-        newObj[newKey] = replaceUnderscoresInKeysAndValues(obj[key]);
-      }
-    }
-    return newObj;
-  } else if (typeof obj === "string") {
-    return obj.replace(/_/g, " ");
-  }
-  return obj;
-}
 
 const processObjectStrings = (obj) => {
   if (typeof obj === "object" && obj !== null) {
@@ -164,7 +146,7 @@ const RoutePage = () => {
   // every map across every group, not only the active one.
   const [allStructure, setAllStructure] = useState([]);
 
-  const childRef = useRef(null);
+  const draftWaypoints = useRef([]);
   const routesModalType = useRef(null);
   const isRoutesModalWithInput = useRef(null);
   const routesModalHeader = useRef(null);
@@ -199,61 +181,45 @@ const RoutePage = () => {
     }),
   );
 
-  const onMapClickHandler = useCallback(() => {
-    if (!window.NAV2D.arePointsSettable) return;
-
-    // Open the time configuration modal upon placing a waypoint
-    setOpenTimeModal(true);
-  }, []);
+  useEffect(() => {
+    if (!pointsSettable || !window.NAV2D) return;
+    const nav = window.NAV2D;
+    nav._poseCallback = () => setOpenTimeModal(true);
+    return () => {
+      nav._poseCallback = null;
+    };
+  }, [pointsSettable]);
 
   useEffect(() => {
     window.NAV2D.ClearMap();
 
     const currentFilesResponseTopic = filesResonseTopic.current;
-    const currentMap = childRef.current;
 
     currentFilesResponseTopic.subscribe((data) => {
       const response = data.data;
       const responseObject = JSON.parse(response);
 
-      const serializedArray = removeCsv(responseObject.structure);
-      const arrayWithSpaces =
-        replaceUnderscoresInKeysAndValues(serializedArray);
-
-      // const serializedActiveFile = {
-      //   group: responseObject.active_files.group,
-      //   map: responseObject.active_files.map,
-      //   route: responseObject.active_files.route.replace(".csv", ""),
-      // };
-
-      const activeFilesWithSpaces = replaceUnderscoresInKeysAndValues({
-        group: responseObject.active_files.group,
-        map: responseObject.active_files.map,
-        route: responseObject.active_files.route.replace(".csv", ""),
-      });
-
-      const filtredArrayBySelectedRoute = findMapArray(
-        arrayWithSpaces,
-        activeFilesWithSpaces,
-      );
-
-      setFilesData(filtredArrayBySelectedRoute);
-      setAllStructure(arrayWithSpaces);
-      setSelectedFile(activeFilesWithSpaces);
+      const catalog = removeCsv(responseObject.structure);
+      const activeFiles = {
+        ...responseObject.active_files,
+        route: responseObject.active_files.route.replace(/\.csv$/, ""),
+      };
+      setFilesData(findMapArray(catalog, activeFiles));
+      setAllStructure(catalog);
+      setSelectedFile(activeFiles);
     });
 
     filesReqTopic.current.publish();
 
     return () => {
       currentFilesResponseTopic.unsubscribe();
+      window.NAV2D.clearQueuedWaypoints?.();
+      window.NAV2D.clearGoalPose?.();
+      window.NAV2D.finishedPointItem = null;
       window.NAV2D.arePointsSettable = false;
 
-      const mapElement = currentMap ? currentMap.getMapRef() : null;
-      if (mapElement) {
-        mapElement.removeEventListener("mouseup", onMapClickHandler);
-      }
     };
-  }, [onMapClickHandler]);
+  }, []);
 
   const onOperationTopicPublish = (message) => {
     uiOperationTopic.current.publish(
@@ -323,21 +289,23 @@ const RoutePage = () => {
     routesModalHeader.current = null;
   };
 
-  // TODELETE
+  const clearDraftWaypoints = () => {
+    draftWaypoints.current = [];
+    window.NAV2D.clearQueuedWaypoints?.();
+    window.NAV2D.clearGoalPose?.();
+    window.NAV2D.finishedPointItem = null;
+  };
+
   const onTimeFormSubmitHandler = (data) => {
     setOpenTimeModal(false);
-
-    if (data) {
+    const pose = window.NAV2D.finishedPointItem;
+    if (data && pose) {
       window.NAV2D.sendPointToRobot(ros, data);
-    } else {
-      const markerOnMap = window.NAV2D.orientatedPointItem;
-      window.NAV2D.pointsArray = window.NAV2D.pointsArray.filter(
-        (marker) => marker !== markerOnMap,
-      );
-      window.NAV2D.canvas.scene.removeChild(markerOnMap);
-      window.NAV2D.finishedPointItem = null;
-      window.NAV2D.orientatedPointItem = null;
+      draftWaypoints.current.push(pose);
+      window.NAV2D.setQueuedWaypoints?.(draftWaypoints.current);
     }
+    window.NAV2D.clearGoalPose?.();
+    window.NAV2D.finishedPointItem = null;
   };
 
   const onInputFormSubmitHandler = (data) => {
@@ -354,14 +322,10 @@ const RoutePage = () => {
           },
 
           postActions: () => {
-            const mapElement = childRef.current.getMapRef();
-
-            if (mapElement) {
-              mapElement.removeEventListener("mouseup", onMapClickHandler);
-            }
 
             setPointsSettable(false);
-            setSelectedFile((prev) => ({ ...prev, route: data }));
+            setSelectedFile((prev) => ({ ...prev, route: processObjectStrings(data) }));
+            clearDraftWaypoints();
             setSelectedPointType(null);
             window.NAV2D.pointType = null;
             window.NAV2D.arePointsSettable = false;
@@ -380,7 +344,7 @@ const RoutePage = () => {
             const newFileData = {
               group: selectedFile.group,
               map: selectedFile.map,
-              route: data,
+              route: processObjectStrings(data),
             };
             setSelectedFile(newFileData);
           },
@@ -411,6 +375,7 @@ const RoutePage = () => {
   /* BUTTON HANDLERS */
 
   const onNewRouteClick = () => {
+    clearDraftWaypoints();
     setSelectedPointType(null);
     setSelectedFile({
       group: selectedFile.group,
@@ -420,12 +385,6 @@ const RoutePage = () => {
 
     window.NAV2D.pointType = null;
     window.NAV2D.arePointsSettable = true;
-
-    const mapElement = childRef.current.getMapRef();
-
-    if (mapElement) {
-      mapElement.addEventListener("mouseup", onMapClickHandler);
-    }
 
     setPointsSettable(true);
     window.NAV2D.ClearMap();
@@ -609,12 +568,8 @@ const RoutePage = () => {
       window.NAV2D.pointType = null;
       window.NAV2D.arePointsSettable = false;
 
-      const mapElement = childRef.current.getMapRef();
 
-      if (mapElement) {
-        mapElement.removeEventListener("mouseup", onMapClickHandler);
-      }
-
+      clearDraftWaypoints();
       setPointsSettable(false);
       return;
     }
@@ -650,7 +605,10 @@ const RoutePage = () => {
 
   const onEditRouteClick = () => {
     if (pointsSettable) {
+      clearDraftWaypoints();
+      window.NAV2D.arePointsSettable = false;
       setPointsSettable(false);
+      return;
     } else {
       window.NAV2D.ClearMap();
 
@@ -669,17 +627,13 @@ const RoutePage = () => {
 
       window.NAV2D.arePointsSettable = true;
 
-      const mapElement = childRef.current.getMapRef();
-      if (mapElement) {
-        mapElement.addEventListener("mouseup", onMapClickHandler);
-      }
-
       setPointsSettable(true);
     }
   };
 
   const onClearRouteClick = () => {
     if (!pointsSettable) return;
+    clearDraftWaypoints();
     window.NAV2D.ClearMap();
     onOperationTopicPublish("clear_route");
   };
@@ -800,7 +754,7 @@ const RoutePage = () => {
 
         <div className="grid min-w-0 flex-1 gap-4 xl:min-h-0 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-5">
           <section className="h-[440px] min-w-0 sm:h-[560px] xl:h-full xl:min-h-[500px]">
-            <Map ref={childRef} />
+            <Map />
           </section>
 
           <DashboardCard className="h-fit p-4 sm:p-5">
@@ -810,7 +764,7 @@ const RoutePage = () => {
               </p>
               <p className="mt-2 text-sm leading-6 text-themeTextGray">
                 {pointsSettable
-                  ? "Click the map to add or adjust waypoints, then save your changes."
+                  ? "Click and drag on the map to set a waypoint and heading, then save your changes."
                   : "Choose an operation to begin editing the current route or create a new one."}
               </p>
             </div>

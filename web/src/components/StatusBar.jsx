@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 
-import { useRos, useRosStatus } from "../app/App";
+import { useRos, useRosStatus, useRuntimeConfig } from "../app/App";
 import { AppConfig } from "../shared/constants";
+import { useMotionGate } from "../shared/motion/motionGate";
 import { softwareStop } from "../shared/motion/softwareStop";
 import { useT } from "../shared/i18n/i18n";
 
@@ -35,11 +36,15 @@ const batteryColor = (pct) =>
 const StatusBar = () => {
   const ros = useRos();
   const rosStatus = useRosStatus();
+  const { lock } = useMotionGate();
+  const { config } = useRuntimeConfig();
+  const telemetryAvailable = config.demoMode || lock !== "unknown";
   const { t } = useT();
   const [battery, setBattery] = useState(null);
 
   useEffect(() => {
-    if (!ros || !window.ROSLIB) return undefined;
+    setBattery(null);
+    if (rosStatus !== "connected" || !ros || !window.ROSLIB) return undefined;
 
     const batteryTopic = new window.ROSLIB.Topic({
       ros,
@@ -49,14 +54,17 @@ const StatusBar = () => {
     batteryTopic.subscribe(({ data }) => setBattery(data));
 
     return () => batteryTopic.unsubscribe();
-  }, [ros]);
+  }, [ros, rosStatus]);
 
   const onSoftwareStop = useCallback(() => {
     softwareStop(ros, "status bar");
   }, [ros]);
 
-  const conn = CONN[rosStatus] || CONN.disconnected;
-  const pct = battery == null ? null : Math.round(battery);
+  const conn = rosStatus === "connected" && !telemetryAvailable
+    ? { label: "Robot link unconfirmed", color: "text-statusYellow", dot: "bg-statusYellow" }
+    : CONN[rosStatus] || CONN.disconnected;
+  const pct = rosStatus !== "connected" || !telemetryAvailable || battery == null
+    ? null : Math.round(battery);
 
   return (
     <div className="sticky top-0 z-40 flex items-center gap-4 border-b border-borderSubtle bg-bgCard/90 px-3 py-1.5 font-[RobotoMono] backdrop-blur sm:px-4">

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useRos } from "../app/App";
+import { useRos, useRosStatus, useRuntimeConfig } from "../app/App";
 import { AppConfig } from "../shared/constants";
+import { subscribeAbort } from "../shared/motion/abortBus";
+import { useMotionGate } from "../shared/motion/motionGate";
 
 const STATUS_CODES = {
   0: {
@@ -47,81 +49,121 @@ const STATUS_CODES = {
   },
 };
 
+const getStatusInfo = (status, stopRequested) => {
+  if (status === 6 && stopRequested) {
+    return {
+      ...STATUS_CODES[6],
+      label: "Aborted after Stop (software)",
+      color: "text-themeTextGray",
+      dot: "bg-themeTextGray",
+      explain: "The operator requested Stop (software), and the backend reported that the goal aborted.",
+    };
+  }
+  return STATUS_CODES[status] || STATUS_CODES[0];
+};
+
 const NavStatus = ({ onCancelGoal }) => {
   const ros = useRos();
+  const linkStatus = useRosStatus();
+  const { lock } = useMotionGate();
+  const { config } = useRuntimeConfig();
+  const telemetryAvailable = config.demoMode || lock !== "unknown";
   const [navStatus, setNavStatus] = useState(0);
   const [distRemaining, setDistRemaining] = useState(null);
   const [history, setHistory] = useState([]);
   const [showExplain, setShowExplain] = useState(false);
+  const [stopRequested, setStopRequested] = useState(false);
+  const activeGoal = useRef(null);
+  const terminalGoal = useRef(null);
+  const stoppedGoal = useRef(null);
+  const unconfirmedGoal = useRef(null);
 
   useEffect(() => setShowExplain(false), [navStatus]);
-  const lastTerminalRef = useRef(null);
-  const statusTopicRef = useRef(null);
-  const feedbackTopicRef = useRef(null);
+
+  useEffect(() => subscribeAbort((reason) => {
+    if (reason === "Stop (software)" && activeGoal.current !== null) {
+      stoppedGoal.current = activeGoal.current;
+      setStopRequested(true);
+    }
+  }), []);
 
   useEffect(() => {
-    if (!ros || !window.ROSLIB) return;
+    setNavStatus(0);
+    setDistRemaining(null);
+    setStopRequested(false);
+    activeGoal.current = null;
+    if (linkStatus !== "connected" || !telemetryAvailable || !ros || !window.ROSLIB) return;
 
-    statusTopicRef.current = new window.ROSLIB.Topic({
+    const statusTopic = new window.ROSLIB.Topic({
       ros,
       name: AppConfig.NAV_STATUS_TOPIC,
       messageType: "action_msgs/GoalStatusArray",
     });
-
-    feedbackTopicRef.current = new window.ROSLIB.Topic({
+    const feedbackTopic = new window.ROSLIB.Topic({
       ros,
       name: AppConfig.NAV_FEEDBACK_TOPIC,
       messageType: "nav2_msgs/action/NavigateToPose_FeedbackMessage",
     });
 
-    statusTopicRef.current.subscribe((msg) => {
-      if (msg.status_list && msg.status_list.length > 0) {
-        const latest = msg.status_list[msg.status_list.length - 1];
-        setNavStatus(latest.status);
-        if ([4, 5, 6].includes(latest.status)) {
-          const key =
-            latest.goal_info?.goal_id?.uuid?.join?.("-") || Date.now();
-          if (lastTerminalRef.current !== key) {
-            lastTerminalRef.current = key;
-            const statusInfo = STATUS_CODES[latest.status] || STATUS_CODES[0];
-            setHistory((prev) =>
-              [
-                {
-                  label: statusInfo.label,
-                  status: latest.status,
-                  stamp: new Date().toLocaleTimeString(),
-                  distance: distRemaining,
-                },
-                ...prev,
-              ].slice(0, 5),
-            );
-          }
-        }
-        if (latest.status === 1 || latest.status === 2 || latest.status === 3) {
-          setDistRemaining(null);
-        }
-        if (latest.status === 4 || latest.status === 5 || latest.status === 6) {
-          setTimeout(() => window.NAV2D?.clearPath?.(), 1000);
-          setTimeout(() => setNavStatus(0), 3000);
-          setTimeout(() => setDistRemaining(null), 3000);
-        }
-      } else {
+    statusTopic.subscribe(({ status_list }) => {
+      const latest = status_list?.[status_list.length - 1];
+      if (!latest) {
+        activeGoal.current = null;
         setNavStatus(0);
+        setDistRemaining(null);
+        setStopRequested(false);
+        return;
+      }
+
+      const id = latest.goal_info?.goal_id;
+      const key = id?.uuid?.join("-") ?? id?.id ?? "";
+      const terminal = [4, 5, 6].includes(latest.status);
+      if (!terminal && key && terminalGoal.current === key) return;
+      if (!terminal && key && unconfirmedGoal.current?.key === key) {
+        unconfirmedGoal.current.status = latest.status;
+        return;
+      }
+      unconfirmedGoal.current = null;
+
+      if (activeGoal.current !== key || terminal) setDistRemaining(null);
+      activeGoal.current = terminal ? null : key;
+      setNavStatus(latest.status);
+      const stopped = Boolean(key && stoppedGoal.current === key);
+      setStopRequested(stopped);
+
+      if (terminal && terminalGoal.current !== key) {
+        terminalGoal.current = key;
+        const statusInfo = getStatusInfo(latest.status, stopped);
+        setHistory((prev) => [
+          { label: statusInfo.label, color: statusInfo.color, stamp: new Date().toLocaleTimeString() },
+          ...prev,
+        ].slice(0, 5));
       }
     });
 
-    feedbackTopicRef.current.subscribe((msg) => {
-      const dist = msg?.feedback?.distance_remaining;
-      if (dist !== undefined) setDistRemaining(dist.toFixed(2));
+    feedbackTopic.subscribe((msg) => {
+      const id = msg?.goal_id;
+      const key = id?.uuid?.join("-") ?? id?.id;
+      const distance = msg?.feedback?.distance_remaining;
+      if (key && unconfirmedGoal.current?.key === key && Number.isFinite(distance)) {
+        const { status } = unconfirmedGoal.current;
+        unconfirmedGoal.current = null;
+        activeGoal.current = key;
+        setNavStatus(status);
+      }
+      if (activeGoal.current !== null && (!key || key === activeGoal.current) && Number.isFinite(distance)) {
+        setDistRemaining(distance.toFixed(2));
+      }
     });
 
     return () => {
-      statusTopicRef.current?.unsubscribe();
-      feedbackTopicRef.current?.unsubscribe();
+      if (activeGoal.current) unconfirmedGoal.current = { key: activeGoal.current };
+      statusTopic.unsubscribe();
+      feedbackTopic.unsubscribe();
     };
-  }, [ros]);
+  }, [ros, linkStatus, telemetryAvailable]);
 
-  const statusInfo = STATUS_CODES[navStatus] || STATUS_CODES[0];
+  const statusInfo = getStatusInfo(navStatus, stopRequested);
   const { label, color, dot, explain } = statusInfo;
   const isActive = navStatus === 1 || navStatus === 2 || navStatus === 3;
 
@@ -179,11 +221,10 @@ const NavStatus = ({ onCancelGoal }) => {
       {history.length > 0 && (
         <div className="mt-1 flex max-h-[22px] flex-wrap gap-2 overflow-hidden border-t border-borderSubtle pt-1">
           {history.map((item, index) => {
-            const info = STATUS_CODES[item.status] || STATUS_CODES[0];
             return (
               <span
                 key={`${item.stamp}-${index}`}
-                className={`rounded border border-borderSubtle bg-bgSurface px-2 py-0.5 text-[10px] ${info.color}`}
+                className={`rounded border border-borderSubtle bg-bgSurface px-2 py-0.5 text-[10px] ${item.color}`}
               >
                 {item.stamp} {item.label}
               </span>

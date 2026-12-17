@@ -1,10 +1,13 @@
 import { useRef, useEffect, useState } from "react";
-import { useRos } from "../app/App";
+import { useRos, useRosStatus } from "../app/App";
 import { AppConfig } from "../shared/constants";
 import { useMotionGate } from "../shared/motion/motionGate";
 import { navGoalBlockedReason } from "../shared/motion/navGoalGate";
 
 // Position the robot moves to after undocking (map frame, metres)
+// The platform dock trigger publishes its status heartbeat every 2 seconds.
+const DOCK_STATUS_MAX_AGE_MS = 6000;
+
 const STANDBY_POSE = { x: 0.0, y: 0.0, yaw: 0.0 };
 
 const STATUSES = {
@@ -54,8 +57,12 @@ const STATUSES = {
 
 const DockingControl = ({ compact = false }) => {
   const ros = useRos();
+  const linkStatus = useRosStatus();
+  const [dockAvailable, setDockAvailable] = useState(false);
+  const dockStatusAt = useRef(null);
   const [status, setStatus] = useState("idle");
   const goalBlockedReason = navGoalBlockedReason(useMotionGate());
+  const dockBlockedReason = goalBlockedReason || (dockAvailable ? "" : "Docking status unavailable");
   const [events, setEvents] = useState([]);
   const dockTriggerRef = useRef(null);
   const undockTriggerRef = useRef(null);
@@ -67,7 +74,19 @@ const DockingControl = ({ compact = false }) => {
   }, [status]);
 
   useEffect(() => {
-    if (!ros || !window.ROSLIB) return;
+    setDockAvailable(false);
+    dockStatusAt.current = null;
+    statusRef.current = "idle";
+    setStatus("idle");
+    if (linkStatus !== "connected" || !ros || !window.ROSLIB) return;
+    const timeoutCheck = setInterval(() => {
+      if (dockStatusAt.current !== null && performance.now() - dockStatusAt.current > DOCK_STATUS_MAX_AGE_MS) {
+        dockStatusAt.current = null;
+        setDockAvailable(false);
+        statusRef.current = "idle";
+        setStatus("idle");
+      }
+    }, 1000);
 
     dockTriggerRef.current = new window.ROSLIB.Topic({
       ros,
@@ -117,6 +136,9 @@ const DockingControl = ({ compact = false }) => {
 
     dockStatusTopic.subscribe((msg) => {
       const s = msg.data;
+      if (!["idle", "docking", "docked", "undocking", "failed"].includes(s)) return;
+      dockStatusAt.current = performance.now();
+      setDockAvailable(true);
       if (s === "docking") applyStatus("docking");
       else if (s === "docked") applyStatus("docked");
       else if (s === "undocking") applyStatus("undocking");
@@ -141,10 +163,12 @@ const DockingControl = ({ compact = false }) => {
     });
 
     return () => {
+      clearInterval(timeoutCheck);
+      dockStatusAt.current = null;
       dockStatusTopic.unsubscribe();
       navStatusTopic.unsubscribe();
     };
-  }, [ros]);
+  }, [ros, linkStatus]);
 
   // Dock, undock and the standby goal all end in Nav2 goals (dock_trigger
   // sends navigate_to_pose), so none of them starts while the stop lock is
@@ -172,8 +196,13 @@ const DockingControl = ({ compact = false }) => {
     );
   };
 
+  const canSendDockRequest = () =>
+    dockStatusAt.current !== null &&
+    performance.now() - dockStatusAt.current <= DOCK_STATUS_MAX_AGE_MS &&
+    !navGoalBlockedReason();
+
   const handleDock = () => {
-    if (navGoalBlockedReason() || !dockTriggerRef.current) return;
+    if (!canSendDockRequest() || !dockTriggerRef.current) return;
     dockTriggerRef.current.publish(new window.ROSLIB.Message({ data: true }));
     setStatus("docking");
     setEvents((prev) =>
@@ -189,7 +218,7 @@ const DockingControl = ({ compact = false }) => {
   };
 
   const handleUndock = () => {
-    if (navGoalBlockedReason() || !undockTriggerRef.current) return;
+    if (!canSendDockRequest() || !undockTriggerRef.current) return;
     undockTriggerRef.current.publish(new window.ROSLIB.Message({ data: true }));
     setStatus("undocking");
     setEvents((prev) =>
@@ -205,7 +234,7 @@ const DockingControl = ({ compact = false }) => {
   };
 
   const { label, detail: statusDetail, textCls, dotCls, pulse } = STATUSES[status];
-  const detail = goalBlockedReason ? `Docking disabled: ${goalBlockedReason}` : statusDetail;
+  const detail = dockBlockedReason ? `Docking disabled: ${dockBlockedReason}` : statusDetail;
   const busy =
     status === "docking" || status === "undocking" || status === "standby";
 
@@ -237,16 +266,16 @@ const DockingControl = ({ compact = false }) => {
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={handleDock}
-            disabled={busy || status === "docked" || Boolean(goalBlockedReason)}
-            title={goalBlockedReason || undefined}
+            disabled={busy || status === "docked" || Boolean(dockBlockedReason)}
+            title={dockBlockedReason || undefined}
             className="rounded-lg border border-themeBlue bg-themeBlue/10 py-2 text-xs font-semibold text-themeBlue transition-colors hover:bg-themeBlue hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             Dock
           </button>
           <button
             onClick={handleUndock}
-            disabled={busy || status === "idle" || Boolean(goalBlockedReason)}
-            title={goalBlockedReason || undefined}
+            disabled={busy || status === "idle" || Boolean(dockBlockedReason)}
+            title={dockBlockedReason || undefined}
             className="rounded-lg border border-borderSubtle bg-bgCard py-2 text-xs font-semibold text-textWhiteHover transition-colors hover:border-themeBlue hover:text-themeBlue disabled:cursor-not-allowed disabled:opacity-40"
           >
             Undock
@@ -283,16 +312,16 @@ const DockingControl = ({ compact = false }) => {
       <div className="flex gap-2">
         <button
           onClick={handleDock}
-          disabled={busy || status === "docked" || Boolean(goalBlockedReason)}
-            title={goalBlockedReason || undefined}
+          disabled={busy || status === "docked" || Boolean(dockBlockedReason)}
+            title={dockBlockedReason || undefined}
           className="flex-1 rounded-lg border border-themeBlue bg-themeBlue/10 py-1.5 text-xs font-semibold text-themeBlue transition-colors hover:bg-themeBlue hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           ⚓ Dock
         </button>
         <button
           onClick={handleUndock}
-          disabled={busy || status === "idle" || Boolean(goalBlockedReason)}
-            title={goalBlockedReason || undefined}
+          disabled={busy || status === "idle" || Boolean(dockBlockedReason)}
+            title={dockBlockedReason || undefined}
           className="flex-1 rounded-lg border border-borderSubtle bg-bgCard py-1.5 text-xs font-semibold text-textWhiteHover transition-colors hover:border-themeBlue hover:text-themeBlue disabled:cursor-not-allowed disabled:opacity-40"
         >
           ↩ Undock
