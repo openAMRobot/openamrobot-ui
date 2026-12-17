@@ -611,3 +611,17 @@ the model is not accepted.
 Evidence: Jest (30 new tests in 3 files; each of 8 deliberate breakages of the
 components or the tracker, and each of 5 freshness tone changes, fails at least
 one; full suite passes); no robot or simulation run.
+
+## Link-loss tests for manual drive (RC2-U02, release criterion R4)
+
+Adds `web/src/shared/motion/linkLoss.test.jsx`, three tests using the real
+`MotionBridge` and the real `/ui/cmd_vel` publisher: a rosbridge drop while a
+control is held stops publishing with no zero; a reconnect does not replay
+the dropped hold; a stop lock silent for more than 1 s stops publishing and
+reads unknown. Tests only, no behaviour change.
+
+Evidence: Jest, 38 suites and 299 tests pass locally (was 37 and 296). The
+tests fail only when every guard layer is removed together (gate check in
+`publish()`, hold drop on gate close, hold drop in `tick`, `releaseAll` in
+`MotionBridge`); each layer alone is covered by the others. Not run against
+simulation, a real rosbridge or a robot.
