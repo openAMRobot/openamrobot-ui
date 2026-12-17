@@ -583,6 +583,35 @@ Evidence: Jest (4 new tests in `ComponentInspector.test.jsx`, including one
 that pins the mimic behaviour; all four fail when the `?? 0` default is
 restored; full suite passes); no robot or simulation run.
 
+## 16 December bench follow-up
+
+Separate bridge connection from fresh robot status. On link loss, clear live
+navigation and reconcile status when telemetry returns. Clear goal markers on
+terminal outcomes and show when a backend abort followed Stop (software).
+Docking availability follows the existing status heartbeat. The Laser layer
+reports when it has no drawable scan. Route editing keeps waypoint previews,
+accepts underscore names, and republishes saved waypoints after a save.
+
+Layer controls pair each opacity slider with its visibility toggle. Manual
+drive surfaces the platform reverse restriction when reverse is requested.
+
+## Upper Body panel component tests (16 December 2026)
+
+First component tests for `CandidateModelBanner`, `LiftPanel` and
+`UpperBodyPanel`; no production code changed. Freshness is built with the real
+`createFreshnessTracker(JOINT_GROUPS)` and fake timestamps, as the page's hook
+does, so renaming a tracker state breaks a test. Pinned: not reported,
+measuring, updating, partial (missing, invalid, stale joints) and stale with
+age; no number for a missing or non-finite value; the lift readout, nearest
+stop and outside-limits alert; the expected tone for each freshness state
+(blue updating, yellow partial or stale, gray measuring or not reported, never
+green); configuration identity unknown unless every field is reported, and the
+hp25 flag; the banner lists placeholder links only when there are some and says
+the model is not accepted.
+Evidence: Jest (30 new tests in 3 files; each of 8 deliberate breakages of the
+components or the tracker, and each of 5 freshness tone changes, fails at least
+one; full suite passes); no robot or simulation run.
+
 ## Link-loss tests for manual drive (RC2-U02, release criterion R4)
 
 Adds `web/src/shared/motion/linkLoss.test.jsx`, three tests using the real
@@ -591,7 +620,7 @@ control is held stops publishing with no zero; a reconnect does not replay
 the dropped hold; a stop lock silent for more than 1 s stops publishing and
 reads unknown. Tests only, no behaviour change.
 
-Evidence: Jest, 32 suites and 259 tests pass locally (was 31 and 256). The
+Evidence: Jest, 38 suites and 299 tests pass locally (was 37 and 296). The
 tests fail only when every guard layer is removed together (gate check in
 `publish()`, hold drop on gate close, hold drop in `tick`, `releaseAll` in
 `MotionBridge`); each layer alone is covered by the others. Not run against

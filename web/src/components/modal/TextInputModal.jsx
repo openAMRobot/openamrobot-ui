@@ -19,13 +19,13 @@ const TextInputModal = ({ header, placeholder, routesList, modalHandler }) => {
       return;
     }
 
-    if (trimmedValue.toString().includes("_")) {
-      toast.warn("Symbol '_' is forbidden");
+    if (!/^[a-zA-Z0-9 _-]+$/.test(trimmedValue)) {
+      toast.warn("Use letters, numbers, spaces, underscores, or hyphens");
       return;
     }
 
     const isRouteWithPassedNameExist = routesList.find(
-      (route) => route === trimmedValue,
+      (route) => route.trim().replace(/\s/g, "_") === trimmedValue.replace(/\s/g, "_"),
     );
     if (isRouteWithPassedNameExist) {
       toast.warn("Route with passed name is already exist");

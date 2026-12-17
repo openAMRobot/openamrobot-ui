@@ -163,6 +163,7 @@ export function startDemoTicking(ros) {
     });
 
     ros.emit(AppConfig.SCAN_TOPIC, {
+      header: { frame_id: "lidar_link" },
       angle_min: -Math.PI,
       angle_max: Math.PI,
       angle_increment: (2 * Math.PI) / 180,

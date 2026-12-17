@@ -17,6 +17,7 @@ window.NAV2D.latestGoalPose = null;
 window.NAV2D.pathShape = null;
 window.NAV2D.robotMarker = null;
 window.NAV2D.scanShape = null;
+window.NAV2D.scanLastDrawnAt = null;
 window.NAV2D.robotTrailShape = null;
 window.NAV2D.robotTrail = [];
 // Costmaps are keyed by layer name so global and local can be toggled
@@ -345,6 +346,7 @@ const applyLayerState = () => {
   });
   if (window.NAV2D.scanShape) {
     window.NAV2D.scanShape.visible = state.scan !== false;
+    window.NAV2D.scanShape.alpha = opacity.scan ?? 0.32;
   }
   if (window.NAV2D.pathShape) {
     window.NAV2D.pathShape.visible = state.path !== false;
@@ -938,6 +940,8 @@ const navigator = (ros) => {
   const scanShape = new window.createjs.Shape();
   window.NAV2D.scanShape = scanShape;
   canvas.addChild(scanShape);
+  window.NAV2D.scanLastDrawnAt = null;
+  applyLayerState();
 
   // Unsubscribe old scan subscription if any
   if (window.NAV2D.scanTopic) {
@@ -951,17 +955,17 @@ const navigator = (ros) => {
     TOPICS.scan,
     "sensor_msgs/LaserScan",
     (message) => {
-      if (!message || !Array.isArray(message.ranges)) return;
-
-      const frameId = message.header?.frame_id || "laser_link";
-      const laserToMap = lookupTransform("map", frameId);
-      if (!laserToMap) return; // Wait until TF transform is available
-
       const g = scanShape.graphics;
       g.clear();
-      g.beginFill(
-        `rgba(8, 126, 164, ${window.NAV2D.layerOpacity?.scan ?? 0.32})`,
-      );
+      window.NAV2D.scanLastDrawnAt = null;
+      if (!Array.isArray(message?.ranges) || !Number.isFinite(message.angle_min) ||
+          !Number.isFinite(message.angle_increment)) return;
+
+      const frameId = message.header?.frame_id;
+      const laserToMap = lookupTransform("map", frameId);
+      if (!laserToMap) return;
+
+      g.beginFill("rgb(8, 126, 164)");
 
       const angleMin = message.angle_min;
       const angleIncrement = message.angle_increment;
@@ -973,12 +977,12 @@ const navigator = (ros) => {
       const sinYaw = Math.sin(laserToMap.yaw);
 
       const scanScale = Math.max(Math.abs(canvas.scaleX || 1), 1);
-      const dotRadius = Math.max(0.015, Math.min(0.045, 0.35 / scanScale));
+      const dotRadius = Math.max(0.015, Math.min(0.15, 1.5 / scanScale));
       const sampleStep = Math.max(1, Math.ceil(ranges.length / 180));
 
       for (let i = 0; i < ranges.length; i += sampleStep) {
         const r = ranges[i];
-        if (isNaN(r) || r < rangeMin || r > rangeMax) continue;
+        if (!Number.isFinite(r) || r < rangeMin || r > rangeMax) continue;
 
         const angle = angleMin + i * angleIncrement;
         const xs = r * Math.cos(angle);
@@ -990,6 +994,7 @@ const navigator = (ros) => {
 
         // Draw in map frame (with inverted y)
         g.drawCircle(xm, -ym, dotRadius);
+        window.NAV2D.scanLastDrawnAt = performance.now();
       }
     },
   );
