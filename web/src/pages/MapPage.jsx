@@ -22,6 +22,7 @@ import { softwareStop } from "../shared/motion/softwareStop";
 import { subscribeAbort } from "../shared/motion/abortBus";
 import { useMotionGate } from "../shared/motion/motionGate";
 import { navGoalBlockedReason } from "../shared/motion/navGoalGate";
+import { hasBounds, isPoseInside } from "../shared/map/mapBounds";
 
 const INITIAL_POSE_COV = [
   0.25, 0, 0, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -60,6 +61,9 @@ const MapPage = () => {
   const queueExecutingRef = useRef(false);
   const queueIdxRef = useRef(0);
   const terminalGoalRef = useRef(null);
+  // True while a goal is accepted/running, from the action status list. Used
+  // only to ask before a manual goal replaces it (see confirmReplaceActiveGoal).
+  const activeGoalRef = useRef(false);
 
   const { waypoints, addWaypoint, removeWaypoint } = useSavedWaypoints();
   // Zones are managed on the Config page; calling the hook here just re-pushes
@@ -132,6 +136,7 @@ const MapPage = () => {
     statusTopic.subscribe((msg) => {
       if (!msg.status_list?.length) return;
       const latest = msg.status_list[msg.status_list.length - 1];
+      activeGoalRef.current = [1, 2, 3].includes(latest.status);
       if (![4, 5, 6].includes(latest.status)) return;
       const key = latest.goal_info?.goal_id?.uuid?.join("-");
       if (key && terminalGoalRef.current === key) return;
@@ -168,13 +173,30 @@ const MapPage = () => {
     return () => statusTopic.unsubscribe();
   }, [ros, linkStatus]);
 
+  // A manual goal that would replace an accepted/running goal asks first.
+  // Called only from the manual paths (map click in goal mode, context menu,
+  // saved waypoint, Home). The waypoint queue and missions never call it.
+  const confirmReplaceActiveGoal = () => {
+    if (!activeGoalRef.current) return true;
+    return window.confirm(
+      "A navigation goal is already active. Replace it with this new goal?",
+    );
+  };
+
   // Every Nav2 goal from this page goes through here. While the stop lock is
   // engaged or unknown no goal is sent (shared/motion/navGoalGate.js), so no
-  // goal can wait and run after Resume. Returns true when the goal was sent.
+  // goal can wait and run after Resume. A pose outside the map message's
+  // occupancy grid is refused before publishing, so it cannot pre-empt a goal.
+  // Returns true when the goal was sent.
   const publishGoal = (pose) => {
     const blocked = navGoalBlockedReason();
     if (blocked) {
       toast.warn(`Goal not sent: ${blocked}`);
+      return false;
+    }
+    const bounds = window.NAV2D?.mapBounds;
+    if (hasBounds(bounds) && !isPoseInside(pose, bounds)) {
+      toast.warn("Goal not sent: outside the map");
       return false;
     }
     if (!goalPoseTopic.current) return false;
@@ -197,6 +219,7 @@ const MapPage = () => {
   };
 
   const goToWaypoint = useCallback((wp) => {
+    if (!confirmReplaceActiveGoal()) return;
     const sent = publishGoal({
       position: { x: wp.x, y: wp.y, z: 0 },
       orientation: { x: 0, y: 0, z: wp.z, w: wp.w },
@@ -209,6 +232,7 @@ const MapPage = () => {
   // corresponding mode-button flow above, just without requiring a mode to
   // be active first or a heading drag (orientation defaults to identity).
   const sendGoalAt = (pose) => {
+    if (!confirmReplaceActiveGoal()) return;
     if (!publishGoal(pose)) return;
     toast.success(
       `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(2)}) m`,
@@ -266,6 +290,14 @@ const MapPage = () => {
     };
   }, [goToWaypoint]);
 
+  const deactivateMode = useCallback(() => {
+    if (window.NAV2D) {
+      window.NAV2D.arePointsSettable = false;
+      window.NAV2D._poseCallback = null;
+    }
+    setMode(null);
+  }, []);
+
   // Install the direct NAV2D callback — fires synchronously from stagemouseup,
   // no DOM bubbling or setTimeout needed.
   const installCallback = useCallback(() => {
@@ -273,12 +305,16 @@ const MapPage = () => {
     window.NAV2D._poseCallback = (pose) => {
       const m = modeRef.current;
       if (m === "goal") {
+        if (!confirmReplaceActiveGoal()) return;
         if (!publishGoal(pose)) return;
         toast.success(
           `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(
             2,
           )}) m`,
         );
+        // Goal mode is one-shot: a later touch or click on the map must not
+        // send another goal.
+        deactivateMode();
       } else if (m === "pose") {
         if (!initialPoseTopic.current) return;
         initialPoseTopic.current.publish(
@@ -326,14 +362,6 @@ const MapPage = () => {
     [installCallback],
   );
 
-  const deactivateMode = useCallback(() => {
-    if (window.NAV2D) {
-      window.NAV2D.arePointsSettable = false;
-      window.NAV2D._poseCallback = null;
-    }
-    setMode(null);
-  }, []);
-
   // Re-install callback whenever mode changes so the closure always has the right mode
   useEffect(() => {
     if (modeRef.current !== null) installCallback();
@@ -351,7 +379,8 @@ const MapPage = () => {
       () => toast.info("Navigation canceled"),
       (err) => console.warn("Cancel failed:", err),
     );
-  }, []);
+    deactivateMode();
+  }, [deactivateMode]);
 
   // Same Stop (software) as the status bar: engage the platform stop lock,
   // cancel every active Nav2 and docking goal, abort programs and missions.
@@ -373,7 +402,15 @@ const MapPage = () => {
     [],
   );
 
+  // Goal, pose and waypoint modes are armed gestures: Stop (software) from
+  // anywhere and a lost link both leave them.
+  useEffect(() => subscribeAbort(() => deactivateMode()), [deactivateMode]);
+  useEffect(() => {
+    if (linkStatus !== "connected") deactivateMode();
+  }, [linkStatus, deactivateMode]);
+
   const sendHome = useCallback(() => {
+    if (!confirmReplaceActiveGoal()) return;
     const sent = publishGoal({
       position: { x: 0, y: 0, z: 0 },
       orientation: { x: 0, y: 0, z: 0, w: 1 },
