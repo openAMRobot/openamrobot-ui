@@ -611,3 +611,17 @@ the model is not accepted.
 Evidence: Jest (30 new tests in 3 files; each of 8 deliberate breakages of the
 components or the tracker, and each of 5 freshness tone changes, fails at least
 one; full suite passes); no robot or simulation run.
+
+## Upper Body label hardening (17 December 2026)
+
+Follow-up to the #114 review. `freshnessLabel` reads "Updating" only for the
+`updating` state, and shows the measured period only when it is a number; any
+state it does not know reads "Unknown" in neutral gray, with no period, so a
+renamed tracker state can never render as the healthy case. "Not reported"
+stays for no status and `not_reported`. `LiftPanel` checks its limits with
+`hasValidLiftLimits`, the rule `liftReadout` already used (finite, upper above
+lower), and reads "Lift model limits unavailable" otherwise, never "NaN to NaN
+mm". `RobotDescriptionPage` already passed `null` for such limits, so this is
+hardening, not a fix of a reachable defect.
+Evidence: Jest (5 new tests; restoring the old `freshnessLabel` fails 2, the old
+limits check fails 3; full suite passes); no robot or simulation run.

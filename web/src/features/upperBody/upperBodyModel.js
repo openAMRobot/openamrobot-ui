@@ -238,6 +238,10 @@ function identity3() {
   return [1, 0, 0, 0, 1, 0, 0, 0, 1];
 }
 
+/** True only for finite lift limits with upper above lower, the same rule as readLiftBounds. */
+export const hasValidLiftLimits = (limits) =>
+  Number.isFinite(limits?.lower) && Number.isFinite(limits?.upper) && limits.upper > limits.lower;
+
 /**
  * Lift readout with reference shoulder-height labels. shoulderM is the computed
  * shoulder height in metres or null. This is a position readout only: being
@@ -245,7 +249,7 @@ function identity3() {
  */
 export function liftReadout({ liftPositionM, shoulderM, limits }) {
   const hasLift = typeof liftPositionM === "number" && Number.isFinite(liftPositionM);
-  const validLimits = Number.isFinite(limits?.lower) && Number.isFinite(limits?.upper) && limits.upper > limits.lower;
+  const validLimits = hasValidLiftLimits(limits);
   const fraction = hasLift && validLimits ? (liftPositionM - limits.lower) / (limits.upper - limits.lower) : null;
   if (typeof shoulderM !== "number" || !Number.isFinite(shoulderM)) {
     return { liftPositionM: hasLift ? liftPositionM : null, shoulderMm: null, nearest: null, fraction };

@@ -1,7 +1,7 @@
 import React from "react";
 
 import { DashboardCard } from "../../../shared/ui/Dashboard";
-import { liftReadout } from "../upperBodyModel";
+import { hasValidLiftLimits, liftReadout } from "../upperBodyModel";
 import { freshnessLabel } from "./UpperBodyPanel";
 
 /**
@@ -43,7 +43,7 @@ const LiftPanel = ({ liftPositionM, shoulderM, freshness, limits }) => {
         ) : null}
       </p>
       <p data-testid="lift-limits" className="text-[12px] text-themeTextGray">
-        {limits ? `Model travel: ${limits.lower * 1000} to ${limits.upper * 1000} mm` : "Lift model limits unavailable"}
+        {hasValidLiftLimits(limits) ? `Model travel: ${limits.lower * 1000} to ${limits.upper * 1000} mm` : "Lift model limits unavailable"}
       </p>
       {outside ? <p role="alert">Reported lift position is outside model limits.</p> : null}
       <div className="relative mt-4 h-2 rounded bg-bgSurface" aria-hidden="true">
