@@ -150,6 +150,22 @@ describe("UpperBodyPanel", () => {
     });
   });
 
+  it("reads Unknown, not Updating and with no period, for a state the label does not know", () => {
+    // A renamed or new tracker state must never render as the healthy case.
+    render(<UpperBodyPanel positions={{}} freshness={{ leftArm: { state: "renamed_state", periodMs: 100 } }} />);
+
+    const label = within(group("leftArm")).getByText("Unknown");
+    expect(label).toHaveClass("text-themeTextGray");
+    expect(within(group("leftArm")).queryByText(/Updating/)).toBeNull();
+    expect(label.textContent).not.toMatch(/ms/);
+  });
+
+  it("reads Updating without a period when the period is not a number", () => {
+    render(<UpperBodyPanel positions={{}} freshness={{ leftArm: { state: "updating", periodMs: null } }} />);
+
+    expect(within(group("leftArm")).getByText(/^Updating$/)).toHaveClass("text-themeBlue");
+  });
+
   it("states that provenance is not reported and the configuration is unknown by default", () => {
     renderPanel(createFeed(), 0);
 

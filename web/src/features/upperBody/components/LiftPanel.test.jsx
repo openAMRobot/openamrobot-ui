@@ -94,6 +94,20 @@ describe("LiftPanel", () => {
     expect(panel).toHaveTextContent(/lift_joint:\s*not reported/);
   });
 
+  // RobotDescriptionPage passes readLiftBounds(), which already returns null for
+  // these; the panel checks them itself with the same rule.
+  it.each([
+    ["not finite", { lower: NaN, upper: NaN }],
+    ["infinite", { lower: 0, upper: Infinity }],
+    ["upper not above lower", { lower: 0.35, upper: 0 }],
+  ])("reads Lift model limits unavailable when the limits are %s", (_, limits) => {
+    const panel = showLift({ liftPositionM: 0.2, limits, freshness: liftFreshness(EVERY_100_MS, 350) });
+
+    expect(screen.getByTestId("lift-limits")).toHaveTextContent(/^Lift model limits unavailable$/);
+    expect(panel.textContent).not.toMatch(/NaN|Infinity/);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("never reports the stop sensors, which have no producer yet", () => {
     showLift({ liftPositionM: 0.2, limits: LIMITS, freshness: liftFreshness(EVERY_100_MS, 350) });
     expect(screen.getByTestId("stop-sensors")).toHaveTextContent("Stop sensors: not reported");

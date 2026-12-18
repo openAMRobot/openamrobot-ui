@@ -27,7 +27,14 @@ export function freshnessLabel(status) {
         : `Stale: no update for ${formatMs(status.ageMs)}`;
     return { text: `${head} (${parts.join("; ")})`, tone: "text-statusYellow" };
   }
-  return { text: `Updating, measured period ${formatMs(status.periodMs)}`, tone: "text-themeBlue" };
+  if (status.state === "updating") {
+    const period = Number.isFinite(status.periodMs) ? `, measured period ${formatMs(status.periodMs)}` : "";
+    return { text: `Updating${period}`, tone: "text-themeBlue" };
+  }
+  // A state this label does not know (for example a renamed tracker state) reads
+  // "Unknown", never "Updating": a status exists, so "Not reported" would claim
+  // that no data arrived, and the healthy label would hide the mismatch.
+  return { text: "Unknown", tone: "text-themeTextGray" };
 }
 
 function jointValue(joint, positions, status) {
