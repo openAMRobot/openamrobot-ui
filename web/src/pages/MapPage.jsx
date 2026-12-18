@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-import { useRos, useRuntimeConfig } from "../app/App";
+import { useRos, useRosStatus, useRuntimeConfig } from "../app/App";
 import { AppConfig } from "../shared/constants";
 
 import Map from "../components/Map";
@@ -30,6 +30,7 @@ const INITIAL_POSE_COV = [
 
 const MapPage = () => {
   const ros = useRos();
+  const linkStatus = useRosStatus();
   const { config } = useRuntimeConfig();
   const mapRef = useRef(null);
 
@@ -58,6 +59,7 @@ const MapPage = () => {
   const [queueExecuting, setQueueExecuting] = useState(false);
   const queueExecutingRef = useRef(false);
   const queueIdxRef = useRef(0);
+  const terminalGoalRef = useRef(null);
 
   const { waypoints, addWaypoint, removeWaypoint } = useSavedWaypoints();
   // Zones are managed on the Config page; calling the hook here just re-pushes
@@ -115,7 +117,11 @@ const MapPage = () => {
 
   // Nav status: advance waypoint queue on Succeeded
   useEffect(() => {
-    if (!ros || !window.ROSLIB) return;
+    if (linkStatus !== "connected" || !ros || !window.ROSLIB) {
+      window.NAV2D?.clearGoalPose?.();
+      window.NAV2D?.clearPath?.();
+      return;
+    }
 
     const statusTopic = new window.ROSLIB.Topic({
       ros,
@@ -124,9 +130,15 @@ const MapPage = () => {
     });
 
     statusTopic.subscribe((msg) => {
-      if (!queueExecutingRef.current) return;
       if (!msg.status_list?.length) return;
       const latest = msg.status_list[msg.status_list.length - 1];
+      if (![4, 5, 6].includes(latest.status)) return;
+      const key = latest.goal_info?.goal_id?.uuid?.join("-");
+      if (key && terminalGoalRef.current === key) return;
+      terminalGoalRef.current = key;
+      window.NAV2D?.clearGoalPose?.();
+      window.NAV2D?.clearPath?.();
+      if (!queueExecutingRef.current) return;
 
       if (latest.status === 4) {
         const next = queueIdxRef.current + 1;
@@ -154,7 +166,7 @@ const MapPage = () => {
     });
 
     return () => statusTopic.unsubscribe();
-  }, [ros]);
+  }, [ros, linkStatus]);
 
   // Every Nav2 goal from this page goes through here. While the stop lock is
   // engaged or unknown no goal is sent (shared/motion/navGoalGate.js), so no
