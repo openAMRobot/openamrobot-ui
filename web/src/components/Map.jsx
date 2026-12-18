@@ -9,6 +9,7 @@ import React, {
 
 import { useRos } from "../app/App";
 import { AppConfig } from "../shared/constants";
+import { mapBoundsFromInfo } from "../shared/map/mapBounds";
 
 import MapButton from "../shared/ui/MapButton";
 import { IconButton } from "../shared/ui/Dashboard";
@@ -158,8 +159,12 @@ const Map = forwardRef(
     const topic = mapUpdateTopicRef.current;
     if (!topic) return;
 
-    const handler = () => {
+    const handler = (message) => {
       updateMapPoints((prev) => prev + 1);
+      // Bounds for the goal check: read from the map message itself, so a
+      // different map moves the edge with no browser reload.
+      const bounds = mapBoundsFromInfo(message?.info);
+      if (bounds) ensureNav2D().mapBounds = bounds;
     };
 
     topic.subscribe(handler);
