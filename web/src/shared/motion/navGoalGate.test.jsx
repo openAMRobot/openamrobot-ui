@@ -139,3 +139,16 @@ describe("missions, programs and the stop lock", () => {
     expect(goalsSent()).toHaveLength(0);
   });
 });
+
+it.each([4, 5, 6])("clears the Map marker for terminal goal status %s", (status) => {
+  setConnection("connected");
+  setLockState("released");
+  window.NAV2D.clearGoalPose = jest.fn();
+  render(withRos(<MapPage />));
+  window.NAV2D.clearGoalPose.mockClear();
+
+  act(() => mock.topicsNamed(AppConfig.NAV_STATUS_TOPIC).forEach((topic) =>
+    topic.emit({ status_list: [{ status, goal_info: { goal_id: { uuid: [1, 2, 3] } } }] }),
+  ));
+  expect(window.NAV2D.clearGoalPose).toHaveBeenCalledTimes(1);
+});

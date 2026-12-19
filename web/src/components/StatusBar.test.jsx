@@ -1,15 +1,16 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import StatusBar from "./StatusBar";
 import { useRos, useRosStatus } from "../app/App";
 import { addEvent } from "../shared/events/eventLog";
 import { ACTION_CANCEL_SERVICES, AppConfig } from "../shared/constants";
-import { clearLocalStop } from "../shared/motion/motionGate";
+import { clearLocalStop, setLockState } from "../shared/motion/motionGate";
 
 jest.mock("../app/App", () => ({
   useRos: jest.fn(),
   useRosStatus: jest.fn(),
+  useRuntimeConfig: () => ({ config: { demoMode: false } }),
 }));
 
 jest.mock("../shared/events/eventLog", () => ({
@@ -58,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
   clearLocalStop();
+  setLockState("unknown");
   delete window.ROSLIB;
   jest.clearAllMocks();
 });
@@ -102,4 +104,14 @@ describe("StatusBar software stop button", () => {
     const velocity = topics.filter((topic) => /Twist/.test(topic.opts.messageType));
     expect(velocity).toEqual([]);
   });
+});
+
+it("distinguishes fresh robot telemetry from a connected socket with stale telemetry", () => {
+  setLockState("released");
+  render(<StatusBar />);
+  expect(screen.getByText("Connected")).toBeTruthy();
+
+  act(() => setLockState("unknown"));
+  expect(screen.getByText("Robot link unconfirmed")).toBeTruthy();
+  expect(screen.queryByText("Connected")).toBeNull();
 });

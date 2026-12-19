@@ -93,6 +93,7 @@ WEB_APP_USES = {
     'AMCL_POSE_TOPIC': {'sub'},
     'NAV_STATUS_TOPIC': {'sub'},
     'NAV_FEEDBACK_TOPIC': {'sub'},
+    'NAVIGATION_STATUS_TOPIC': {'sub'},
     'DOCK_TRIGGER_STATUS_TOPIC': {'sub'},
     'DOCK_STATUS_TOPIC': {'sub'},
     'UNDOCK_STATUS_TOPIC': {'sub'},
