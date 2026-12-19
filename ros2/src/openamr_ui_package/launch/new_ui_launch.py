@@ -61,6 +61,7 @@ ROSBRIDGE_ALLOWLIST = {
         "/ui/amcl_pose",
         "/ui/navigate_to_pose/status",
         "/navigate_to_pose/_action/feedback",
+        "/navigation/status",
         "/dock_trigger_status",
         "/ui/dock_robot/status",
         "/ui/undock_robot/status",
