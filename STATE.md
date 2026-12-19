@@ -625,3 +625,22 @@ mm". `RobotDescriptionPage` already passed `null` for such limits, so this is
 hardening, not a fix of a reachable defect.
 Evidence: Jest (5 new tests; restoring the old `freshnessLabel` fails 2, the old
 limits check fails 3; full suite passes); no robot or simulation run.
+
+## #122 nav2d.js no longer hides window.navigator (19 December 2026)
+
+`web/public/ros/nav2d.js` declared `const navigator` at its top level. It is a
+classic script, so that name hid the browser's `navigator` from every later
+script, the React bundle included: the Joystick's gamepad poll read
+`navigator.getGamepads` from the function and never read a pad (the "Gamepad
+connected" badge still showed, from the event), `npm run dev` stayed blank
+(react-dom's dev build reads `navigator.userAgent`), and the support package
+had no user agent. The function is now `startNavigator`. A new test loads every
+script of `index.html` in jsdom and checks that each browser global still
+resolves to the browser's value, and parses each script for any top-level
+const, let, var, function or class named like a browser global.
+Evidence: Jest (6 new tests; with nav2d.js from main 3 fail; 7 mutations, a
+browser-global name added to nav2d.js, ros2d.js, roslib.js, easeljs.js or a new
+index.html script, each fail at least one test; full suite passes); desktop
+Chrome: the dev build renders, and with a simulated gamepad (getGamepads
+replaced on Navigator, not hardware) the Joystick read it 0 times in 1 s on the
+main build and 60 times with the fix. No physical gamepad was tested.

@@ -215,7 +215,7 @@ const Map = forwardRef(
         clearInterval(initRetryIntervalRef.current);
         initRetryIntervalRef.current = null;
       }
-      // Allow navigator() to re-run when Map remounts (e.g. after page navigation)
+      // Allow startNavigator() to re-run when Map remounts (e.g. after page navigation)
       if (window.NAV2D) {
         window.NAV2D.mapInited = false;
         if (window.NAV2D.scanTopic) {
