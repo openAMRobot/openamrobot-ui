@@ -36,40 +36,45 @@ const amclPose = {
 };
 
 const positionCard = () => screen.getByText("Map position").closest(".metric-card");
+const badgeIn = (card) => card.querySelector(".status-badge");
+const valueIn = (card) => card.querySelector(".metric-card__value");
+
+// Missing data is not a claim about the robot: /ui/amcl_pose is not latched,
+// so a page opened next to a localized, stationary robot has no pose yet.
+const expectNoPose = (card) => {
+  expect(valueIn(card)).toHaveTextContent(/^—$/);
+  expect(badgeIn(card)).toHaveTextContent(/^No pose$/);
+  expect(badgeIn(card)).toHaveClass("status-badge--neutral");
+  expect(card.textContent).not.toMatch(/\d\.\d{2}/);
+  expect(card.textContent).not.toMatch(/Estimated|Not localized|Map-corrected/);
+};
 
 describe("RobotState map position", () => {
-  it("reads No pose and Not localized before any message, with no number and no Estimated", () => {
+  it("reads No pose in a neutral badge before any message, with no number", () => {
     render(<RobotState />);
 
-    const card = positionCard();
-    expect(card).toHaveTextContent("No pose");
-    expect(card).toHaveTextContent("Not localized");
-    expect(card.textContent).not.toMatch(/\d\.\d{2}/);
-    expect(card.textContent).not.toMatch(/Estimated/);
+    expectNoPose(positionCard());
   });
 
   it("does not show wheel odometry as a map position when there is no AMCL pose (#109)", () => {
     render(<RobotState />);
     emit(AppConfig.ROBOT_POSE_TOPIC, odomNearStart);
 
-    const card = positionCard();
-    expect(card).toHaveTextContent("No pose");
-    expect(card).toHaveTextContent("Not localized");
-    expect(card.textContent).not.toMatch(/0\.00/);
-    expect(card.textContent).not.toMatch(/Estimated/);
+    expectNoPose(positionCard());
     // Velocity is a real odometry reading and is still shown.
     expect(screen.getByText("Linear velocity").closest(".metric-card")).toHaveTextContent("0.12");
   });
 
-  it("shows the AMCL position, heading and Map-corrected once an AMCL pose arrives", () => {
+  it("shows the AMCL position, heading and a Map-corrected success badge once an AMCL pose arrives", () => {
     render(<RobotState />);
     emit(AppConfig.ROBOT_POSE_TOPIC, odomNearStart);
     emit(AppConfig.AMCL_POSE_TOPIC, amclPose);
 
     const card = positionCard();
-    expect(card).toHaveTextContent("1.23, 4.56");
+    expect(valueIn(card)).toHaveTextContent("1.23, 4.56");
     expect(card).toHaveTextContent("0.0°");
-    expect(card).toHaveTextContent("Map-corrected");
-    expect(card.textContent).not.toMatch(/No pose|Not localized/);
+    expect(badgeIn(card)).toHaveTextContent(/^Map-corrected$/);
+    expect(badgeIn(card)).toHaveClass("status-badge--success");
+    expect(card.textContent).not.toMatch(/No pose/);
   });
 });

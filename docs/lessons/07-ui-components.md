@@ -134,9 +134,11 @@ Renders two stat cards, Velocity and Position, exported as `State` from this
 file. Velocity always comes from `AppConfig.ROBOT_POSE_TOPIC` (`/odom`).
 Position comes only from `AppConfig.AMCL_POSE_TOPIC` (badge shows
 "Map-corrected", with "AMCL" in a hover tooltip). Until the first AMCL
-message arrives the card reads "No pose" with a "Not localized" badge — useful
-to know because the badge itself is a live signal of whether localization is
-publishing at all. Odometry's own position is not shown there: it starts at
+message arrives on this page the card reads "—" with a neutral "No pose"
+badge. That says only that no pose has been received: `/ui/amcl_pose` is
+relayed as a volatile topic that keeps no last message for a late subscriber,
+so a page opened next to a localized, stationary robot also shows "No pose"
+until AMCL publishes again. Odometry's own position is not shown there: it starts at
 0, 0 wherever the robot was switched on, so it is not a map position (#109).
 
 ## SystemHealth — `SystemHealth.jsx`

@@ -83,7 +83,7 @@ const State = ({ compact = false }) => {
       <MetricCard
         compact={compact}
         label="Map position"
-        value={mapPose ? `${mapPose.x}, ${mapPose.y}` : "No pose"}
+        value={mapPose ? `${mapPose.x}, ${mapPose.y}` : "—"}
         unit={mapPose ? "m" : undefined}
         meta={
           <div className="flex flex-col gap-1">
@@ -101,12 +101,12 @@ const State = ({ compact = false }) => {
                 title={
                   mapPose
                     ? "AMCL — position corrected against the map"
-                    : "No AMCL pose yet, so the position on the map is unknown. Wheel odometry is not shown here: it is not a map position."
+                    : "No AMCL pose received on this page yet. Localization state unknown. Wheel odometry is not shown here: it is not a map position."
                 }
               >
                 <StatusBadge
                   status={mapPose ? "online" : "unknown"}
-                  label={mapPose ? "Map-corrected" : "Not localized"}
+                  label={mapPose ? "Map-corrected" : "No pose"}
                 />
               </span>
             </div>
