@@ -269,10 +269,10 @@ window.NAV2D.InitMap = (ros) => {
     }, 50);
   };
 
-  // Run navigator only once per init cycle
+  // Run startNavigator only once per init cycle
   if (!window.NAV2D.mapInited) {
     window.NAV2D.mapInited = true;
-    navigator(ros);
+    startNavigator(ros);
   }
 
   // Re-establish the costmap stream if it was left enabled across a remount.
@@ -773,10 +773,12 @@ const drawPath = (pathMsg, scene = getScene()) => {
   applyLayerState();
 };
 
-const navigator = (ros) => {
+// Not named "navigator": a top-level const in this classic script would hide the browser's
+// window.navigator from every later script, the React bundle included (#122).
+const startNavigator = (ros) => {
   const canvas = getScene();
   if (!canvas) {
-    console.warn("navigator() called before NAV2D.canvas.scene is ready");
+    console.warn("startNavigator() called before NAV2D.canvas.scene is ready");
     return;
   }
 
