@@ -23,6 +23,7 @@ import { subscribeAbort } from "../shared/motion/abortBus";
 import { useMotionGate } from "../shared/motion/motionGate";
 import { navGoalBlockedReason } from "../shared/motion/navGoalGate";
 import { hasBounds, isPoseInside } from "../shared/map/mapBounds";
+import { awaitConfirmedRelease } from "../shared/map/confirmedLockCheck";
 
 const INITIAL_POSE_COV = [
   0.25, 0, 0, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -62,8 +63,10 @@ const MapPage = () => {
   const queueIdxRef = useRef(0);
   const terminalGoalRef = useRef(null);
   // True while a goal is accepted/running, from the action status list. Used
-  // only to ask before a manual goal replaces it (see confirmReplaceActiveGoal).
+  // only to ask before a manual goal replaces it (see sendManualGoal).
   const activeGoalRef = useRef(false);
+  // Cancel function of a confirmed goal waiting for a fresh stop-lock read.
+  const pendingConfirmRef = useRef(null);
 
   const { waypoints, addWaypoint, removeWaypoint } = useSavedWaypoints();
   // Zones are managed on the Config page; calling the hook here just re-pushes
@@ -173,15 +176,57 @@ const MapPage = () => {
     return () => statusTopic.unsubscribe();
   }, [ros, linkStatus]);
 
-  // A manual goal that would replace an accepted/running goal asks first.
-  // Called only from the manual paths (map click in goal mode, context menu,
-  // saved waypoint, Home). The waypoint queue and missions never call it.
-  const confirmReplaceActiveGoal = () => {
-    if (!activeGoalRef.current) return true;
-    return window.confirm(
+  // Manual goals: map click in goal mode, context menu, saved waypoint, Home.
+  // The waypoint queue and missions never come through here.
+  //
+  // 1. Refused before any question: goals blocked by the stop lock, or a pose
+  //    outside the map. Nothing is asked for a goal that would not be sent.
+  // 2. No active goal: sent at once, as before.
+  // 3. An active goal: the operator is asked before it is replaced. The
+  //    dialog (window.confirm) freezes the page, so the gate still holds the
+  //    lock state from before it; after "OK" the goal waits for a fresh
+  //    released stop-lock read (shared/map/confirmedLockCheck.js) and then
+  //    goes through publishGoal(), which checks the gate and bounds again.
+  //
+  // Returns "refused", "declined", "pending" or "sent"; onSent runs when the
+  // goal is published.
+  const sendManualGoal = (pose, onSent = () => {}) => {
+    const blocked = navGoalBlockedReason();
+    if (blocked) {
+      toast.warn(`Goal not sent: ${blocked}`);
+      return "refused";
+    }
+    const bounds = window.NAV2D?.mapBounds;
+    if (hasBounds(bounds) && !isPoseInside(pose, bounds)) {
+      toast.warn("Goal not sent: outside the map");
+      return "refused";
+    }
+    if (!activeGoalRef.current) {
+      if (!publishGoal(pose)) return "refused";
+      onSent();
+      return "sent";
+    }
+    const replace = window.confirm(
       "A navigation goal is already active. Replace it with this new goal?",
     );
+    if (!replace) return "declined";
+    pendingConfirmRef.current?.();
+    pendingConfirmRef.current = awaitConfirmedRelease({
+      ros,
+      onResult: (result) => {
+        pendingConfirmRef.current = null;
+        if (!result.ok) {
+          if (result.reason !== "cancelled") toast.warn(`Goal not sent: ${result.reason}`);
+          return;
+        }
+        if (publishGoal(pose)) onSent();
+      },
+    });
+    return "pending";
   };
+
+  // A confirmed goal still waiting must not outlive the page.
+  useEffect(() => () => pendingConfirmRef.current?.(), []);
 
   // Every Nav2 goal from this page goes through here. While the stop lock is
   // engaged or unknown no goal is sent (shared/motion/navGoalGate.js), so no
@@ -219,12 +264,13 @@ const MapPage = () => {
   };
 
   const goToWaypoint = useCallback((wp) => {
-    if (!confirmReplaceActiveGoal()) return;
-    const sent = publishGoal({
-      position: { x: wp.x, y: wp.y, z: 0 },
-      orientation: { x: 0, y: 0, z: wp.z, w: wp.w },
-    });
-    if (sent) toast.success(`Navigating to "${wp.name}"`);
+    sendManualGoal(
+      {
+        position: { x: wp.x, y: wp.y, z: 0 },
+        orientation: { x: 0, y: 0, z: wp.z, w: wp.w },
+      },
+      () => toast.success(`Navigating to "${wp.name}"`),
+    );
   }, []);
 
   // The three map right-click context-menu actions (Map.jsx's onContext*
@@ -232,10 +278,10 @@ const MapPage = () => {
   // corresponding mode-button flow above, just without requiring a mode to
   // be active first or a heading drag (orientation defaults to identity).
   const sendGoalAt = (pose) => {
-    if (!confirmReplaceActiveGoal()) return;
-    if (!publishGoal(pose)) return;
-    toast.success(
-      `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(2)}) m`,
+    sendManualGoal(pose, () =>
+      toast.success(
+        `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(2)}) m`,
+      ),
     );
   };
 
@@ -305,15 +351,17 @@ const MapPage = () => {
     window.NAV2D._poseCallback = (pose) => {
       const m = modeRef.current;
       if (m === "goal") {
-        if (!confirmReplaceActiveGoal()) return;
-        if (!publishGoal(pose)) return;
-        toast.success(
-          `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(
-            2,
-          )}) m`,
+        const outcome = sendManualGoal(pose, () =>
+          toast.success(
+            `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(
+              2,
+            )}) m`,
+          ),
         );
-        // Goal mode is one-shot: a later touch or click on the map must not
-        // send another goal.
+        // A refused or declined goal keeps goal mode armed for another pick.
+        if (outcome === "refused" || outcome === "declined") return;
+        // Goal mode is one-shot: once a goal is sent or waiting for its
+        // stop-lock read, a later touch or click must not send another.
         deactivateMode();
       } else if (m === "pose") {
         if (!initialPoseTopic.current) return;
@@ -410,12 +458,13 @@ const MapPage = () => {
   }, [linkStatus, deactivateMode]);
 
   const sendHome = useCallback(() => {
-    if (!confirmReplaceActiveGoal()) return;
-    const sent = publishGoal({
-      position: { x: 0, y: 0, z: 0 },
-      orientation: { x: 0, y: 0, z: 0, w: 1 },
-    });
-    if (sent) toast.info("Navigating to home position (0, 0) m");
+    sendManualGoal(
+      {
+        position: { x: 0, y: 0, z: 0 },
+        orientation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+      () => toast.info("Navigating to home position (0, 0) m"),
+    );
   }, []);
 
   const executeQueue = useCallback(() => {

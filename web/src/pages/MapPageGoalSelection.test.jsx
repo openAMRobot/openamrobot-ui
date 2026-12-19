@@ -9,6 +9,7 @@
  */
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { abortUiMotion } from "../shared/motion/abortBus";
 
 import MapPage from "./MapPage";
 import { RosContext, RosStatusContext, RuntimeConfigContext } from "../app/App";
@@ -27,6 +28,8 @@ let ros;
 
 beforeEach(() => {
   jest.useFakeTimers();
+  fakeNow = 1_000_000;
+  jest.spyOn(Date, "now").mockImplementation(() => fakeNow);
   mock = installMockRoslib();
   ros = new window.ROSLIB.Ros();
   clearLocalStop();
@@ -93,6 +96,25 @@ const emitMap = () =>
 
 const clickSendGoal = () =>
   fireEvent.click(screen.getByRole("button", { name: /send goal/i }));
+
+
+// Controlled clock for the post-dialog stop-lock read (confirmedLockCheck.js).
+let fakeNow = 0;
+const advance = (ms) => {
+  fakeNow += ms;
+  act(() => jest.advanceTimersByTime(ms));
+};
+const emitLock = (data) =>
+  act(() =>
+    mock.topicsNamed(AppConfig.STOP_LOCK_TOPIC).forEach((topic) => topic.emit({ data })),
+  );
+// The stop gate's live 20 Hz republish across the whole settle window.
+const liveLock = (data) => {
+  for (let t = 0; t < 600; t += 50) {
+    emitLock(data);
+    advance(50);
+  }
+};
 
 describe("#117 point 1: goal mode is one-shot", () => {
   it("leaves goal mode after one goal; a later callback sends nothing", () => {
@@ -182,6 +204,7 @@ describe("#117 point 4: replacing an active goal asks first", () => {
 
     window.confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: /go home/i }));
+    liveLock(false);
     expect(goalsSent()).toHaveLength(1);
   });
 
@@ -237,5 +260,105 @@ describe("#117 point 4: replacing an active goal asks first", () => {
 
     expect(window.confirm).not.toHaveBeenCalled();
     expect(goalsSent()).toHaveLength(1);
+  });
+
+  it("a goal outside the map is refused without asking", () => {
+    renderMap();
+    emitMap();
+    emitNavStatus(2);
+    window.confirm = jest.fn(() => true);
+    clickSendGoal();
+    act(() => window.NAV2D._poseCallback(OUTSIDE));
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(goalsSent()).toHaveLength(0);
+    expect(window.NAV2D.arePointsSettable).toBe(true);
+  });
+});
+
+describe("#117 review: a confirmed goal waits for a fresh stop-lock read", () => {
+  const confirmHome = () => {
+    renderMap();
+    emitNavStatus(2);
+    window.confirm = jest.fn(() => true);
+    fireEvent.click(screen.getByRole("button", { name: /go home/i }));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+  };
+
+  it("is not published synchronously after OK", () => {
+    confirmHome();
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("is published after the settle window with live released samples", () => {
+    confirmHome();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(1);
+  });
+
+  it("is not published when the lock was engaged while the question was open", () => {
+    confirmHome();
+    // Backlog from the freeze: engaged (Stop on another client), then released again.
+    emitLock(true);
+    emitLock(false);
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("is not published when the lock reads engaged after the question", () => {
+    confirmHome();
+    liveLock(true);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("is not published with no lock sample after the question", () => {
+    confirmHome();
+    advance(1000);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("is not published when only the buffered backlog arrives and no live sample follows", () => {
+    confirmHome();
+    emitLock(false);
+    advance(1000);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("is dropped by Stop (software) during the wait", () => {
+    confirmHome();
+    emitLock(false);
+    advance(100);
+    act(() => abortUiMotion("Stop (software)"));
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("is dropped by a disconnect during the wait", () => {
+    confirmHome();
+    emitLock(false);
+    act(() => abortUiMotion("rosbridge disconnected or reconnecting"));
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("goal mode: OK leaves the mode at once; the goal follows after the read", () => {
+    renderMap();
+    emitNavStatus(2);
+    window.confirm = jest.fn(() => true);
+    clickSendGoal();
+    act(() => window.NAV2D._poseCallback(INSIDE));
+    expect(window.NAV2D.arePointsSettable).toBe(false);
+    expect(goalsSent()).toHaveLength(0);
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(1);
+  });
+
+  it("goal mode: a declined question keeps the mode armed", () => {
+    renderMap();
+    emitNavStatus(2);
+    window.confirm = jest.fn(() => false);
+    clickSendGoal();
+    act(() => window.NAV2D._poseCallback(INSIDE));
+    expect(window.NAV2D.arePointsSettable).toBe(true);
+    expect(goalsSent()).toHaveLength(0);
   });
 });
