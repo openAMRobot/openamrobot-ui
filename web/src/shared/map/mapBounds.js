@@ -5,6 +5,10 @@
  * is the lower-left corner of cell (0, 0), width and height are cell counts
  * scaled by the resolution. There are no fixed bounds — a goal is inside or
  * outside the grid the map message currently describes.
+ *
+ * The origin yaw is not read: both maps on the rc.2 platform pin have yaw 0
+ * (my_map.yaml, station_alignment_map.yaml), so this box is right there.
+ * Refusing a rotated origin (returning null) is a follow-up for main.
  */
 export function mapBoundsFromInfo(info) {
   const width = info?.width;
