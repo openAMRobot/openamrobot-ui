@@ -625,3 +625,19 @@ mm". `RobotDescriptionPage` already passed `null` for such limits, so this is
 hardening, not a fix of a reachable defect.
 Evidence: Jest (5 new tests; restoring the old `freshnessLabel` fails 2, the old
 limits check fails 3; full suite passes); no robot or simulation run.
+
+## #109 Map position without an AMCL pose (19 December 2026)
+
+`RobotState` shows the Map position only from `/amcl_pose`. Before the first
+AMCL pose it reads "No pose" with a neutral "Not localized" badge and heading
+"—". It no longer falls back to the position in `/odom`: odometry starts at
+0, 0 wherever the robot was switched on, so the bench session on 15 December
+saw "-0.00, -0.00 m" labelled "Estimated" with no localization. Velocity
+still comes from `/odom`. The lesson in `docs/lessons/07-ui-components.md`
+and a comment in `useRobotPose.js` that pointed at the old split are updated.
+Not changed here: velocity reads "0.00" before any odometry arrives; the
+position is not marked stale if AMCL stops; the Robot page's 3D pose still
+falls back to odometry with a "Pose: Estimated" badge.
+Evidence: Jest (3 new tests; restoring the old `RobotState.jsx` fails the 2
+no-pose tests, the AMCL test passes on both; full suite passes); no robot or
+simulation run.

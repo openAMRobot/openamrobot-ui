@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
-import * as Three from "three";
+import React, { useState, useEffect } from "react";
 
 import { useRos } from "../app/App";
 import { AppConfig } from "../shared/constants/index";
@@ -13,11 +12,10 @@ const State = ({ compact = false }) => {
 
   const [linear, setLinear] = useState("0.00");
   const [angular, setAngular] = useState("0.00");
-  const [xCoord, setXCoord] = useState("—");
-  const [yCoord, setYCoord] = useState("—");
-  const [orientation, setOrientation] = useState("—");
-  const [amclActive, setAmclActive] = useState(false);
-  const amclActiveRef = useRef(false);
+  // Map pose from AMCL only. Until the first AMCL message there is no map
+  // position: wheel odometry starts at 0, 0 wherever the robot was switched
+  // on, so showing it under "Map position" would read as a place on the map.
+  const [mapPose, setMapPose] = useState(null);
 
   useEffect(() => {
     if (!ros || !window.ROSLIB) return;
@@ -33,11 +31,11 @@ const State = ({ compact = false }) => {
       const pos = msg?.pose?.pose?.position;
       const ori = msg?.pose?.pose?.orientation;
       if (!pos || !ori) return;
-      amclActiveRef.current = true;
-      setAmclActive(true);
-      setXCoord(pos.x.toFixed(2));
-      setYCoord(pos.y.toFixed(2));
-      setOrientation((quatToYaw(ori) * (180 / Math.PI)).toFixed(1));
+      setMapPose({
+        x: pos.x.toFixed(2),
+        y: pos.y.toFixed(2),
+        heading: (quatToYaw(ori) * (180 / Math.PI)).toFixed(1),
+      });
     });
 
     // Velocity from odom (continuous, real-time)
@@ -52,20 +50,6 @@ const State = ({ compact = false }) => {
       if (!vel) return;
       setLinear(vel.linear.x.toFixed(2));
       setAngular(vel.angular.z.toFixed(2));
-
-      // Fall back to odom position if AMCL is not running
-      if (!amclActiveRef.current) {
-        const pos = msg?.pose?.pose?.position;
-        const ori = msg?.pose?.pose?.orientation;
-        if (pos && ori) {
-          setXCoord(pos.x.toFixed(2));
-          setYCoord(pos.y.toFixed(2));
-          const euler = new Three.Euler().setFromQuaternion(
-            new Three.Quaternion(ori.x, ori.y, ori.z, ori.w),
-          );
-          setOrientation((euler._z * (180 / Math.PI)).toFixed(1));
-        }
-      }
     });
 
     return () => {
@@ -99,8 +83,8 @@ const State = ({ compact = false }) => {
       <MetricCard
         compact={compact}
         label="Map position"
-        value={`${xCoord}, ${yCoord}`}
-        unit="m"
+        value={mapPose ? `${mapPose.x}, ${mapPose.y}` : "No pose"}
+        unit={mapPose ? "m" : undefined}
         meta={
           <div className="flex flex-col gap-1">
             <span className="text-[10px] text-themeTextGray/70">
@@ -110,20 +94,19 @@ const State = ({ compact = false }) => {
               <span className="font-[RobotoMono]">
                 Heading{" "}
                 <strong className="font-semibold text-textWhiteHover">
-                  {orientation}
-                  {orientation !== "—" ? "°" : ""}
+                  {mapPose ? `${mapPose.heading}°` : "—"}
                 </strong>
               </span>
               <span
                 title={
-                  amclActive
+                  mapPose
                     ? "AMCL — position corrected against the map"
-                    : "Odometry — estimated from wheel movement only, not yet corrected against the map"
+                    : "No AMCL pose yet, so the position on the map is unknown. Wheel odometry is not shown here: it is not a map position."
                 }
               >
                 <StatusBadge
-                  status={amclActive ? "online" : "info"}
-                  label={amclActive ? "Map-corrected" : "Estimated"}
+                  status={mapPose ? "online" : "unknown"}
+                  label={mapPose ? "Map-corrected" : "Not localized"}
                 />
               </span>
             </div>
