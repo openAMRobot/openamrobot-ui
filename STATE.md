@@ -625,3 +625,32 @@ mm". `RobotDescriptionPage` already passed `null` for such limits, so this is
 hardening, not a fix of a reachable defect.
 Evidence: Jest (5 new tests; restoring the old `freshnessLabel` fails 2, the old
 limits check fails 3; full suite passes); no robot or simulation run.
+
+## Map goal selection and reconnect state (19 December 2026)
+
+Map page (#117): goal mode is one-shot. It is left after one goal, on Cancel,
+on Stop (software) and on link loss. The map gesture ignores multi-touch, a
+touch cancel and drags shorter than 8 px. A pose outside the occupancy grid of
+the latest `/ui/map` message is refused before publishing; the bounds come from
+`OccupancyGrid.info` (origin position only: both maps on the rc.2 platform pin
+have yaw 0), and there is no check before the first map message. Gate and bounds
+are checked before any question. A manual goal that would replace an active goal
+asks first (`window.confirm`): map click, context menu, saved waypoint and Home;
+the waypoint queue and missions never ask. Because the dialog freezes the page,
+a confirmed goal waits 500 ms for a fresh released stop-lock read on its own
+subscription: an engaged sample, no live sample, Stop (software) or a disconnect
+during the wait refuses it.
+Navigation card (#107): reads `/navigation/status` (allow-listed for subscribe)
+as display only. It shows the state of the goal this client was tracking when
+`task.goal_stamp` equals that goal's acceptance stamp, the message arrived within
+1.5 s and its header stamp is fresh on robot time; otherwise Unknown, no
+distance. The action status topic wins once it has a state. Nothing terminal goes
+into the history, and a static test keeps the queue, missions, Blockly and dock
+standby off the topic. Matched by stamp, not goal UUID (interfaces #53).
+Same commits as the rc.2 pin candidate on `r4/rc2-pin-backport` (#119).
+Evidence: Jest (42 new tests; with the old `MapPage.jsx` the confirmation tests
+fail, and removing each lock-read guard fails at least one test); a phone run in
+Demo Mode on #119 (one goal per arming, short tap, pinch, outside-map refusal);
+the two-client Stop-during-question case is in the rc.2 check C run; no robot run.
+Open for main: an in-page dialog instead of `window.confirm`; refusing a rotated
+map origin; the pan-arrow drift and the top-level `navigator` in `nav2d.js`.

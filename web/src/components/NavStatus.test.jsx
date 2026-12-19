@@ -13,6 +13,7 @@ jest.mock("../app/App", () => ({
 }));
 jest.mock("../shared/motion/motionGate", () => ({
   useMotionGate: () => ({ lock: "released" }),
+  getCommandStamp: () => null,
 }));
 
 let mock;

@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRos, useRosStatus, useRuntimeConfig } from "../app/App";
 import { AppConfig } from "../shared/constants";
 import { subscribeAbort } from "../shared/motion/abortBus";
-import { useMotionGate } from "../shared/motion/motionGate";
+import { getCommandStamp, useMotionGate } from "../shared/motion/motionGate";
+import { monotonicNowMs, toSeconds } from "../shared/motion/robotClock";
+import { evaluateRead, stampKey } from "../shared/navigation/navStatusRead";
+
+// How often the read-only navigation state is re-evaluated while connected:
+// it expires READ_WINDOW_MS after the last /navigation/status message.
+const READ_TICK_MS = 250;
 
 const STATUS_CODES = {
   0: {
@@ -73,12 +79,17 @@ const NavStatus = ({ onCancelGoal }) => {
   const [history, setHistory] = useState([]);
   const [showExplain, setShowExplain] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
+  // Display-only state for the goal this client was tracking, from
+  // /navigation/status (#107). Shown only while navStatus has nothing.
+  const [read, setRead] = useState({ status: 0, distance: null });
+  const trackedStamp = useRef(null);
+  const lastRead = useRef({ message: null, receivedAtMs: null });
   const activeGoal = useRef(null);
   const terminalGoal = useRef(null);
   const stoppedGoal = useRef(null);
   const unconfirmedGoal = useRef(null);
 
-  useEffect(() => setShowExplain(false), [navStatus]);
+  useEffect(() => setShowExplain(false), [navStatus, read.status]);
 
   useEffect(() => subscribeAbort((reason) => {
     if (reason === "Stop (software)" && activeGoal.current !== null) {
@@ -91,6 +102,8 @@ const NavStatus = ({ onCancelGoal }) => {
     setNavStatus(0);
     setDistRemaining(null);
     setStopRequested(false);
+    setRead({ status: 0, distance: null });
+    lastRead.current = { message: null, receivedAtMs: null };
     activeGoal.current = null;
     if (linkStatus !== "connected" || !telemetryAvailable || !ros || !window.ROSLIB) return;
 
@@ -109,12 +122,17 @@ const NavStatus = ({ onCancelGoal }) => {
       const latest = status_list?.[status_list.length - 1];
       if (!latest) {
         activeGoal.current = null;
+        trackedStamp.current = null;
         setNavStatus(0);
         setDistRemaining(null);
         setStopRequested(false);
         return;
       }
 
+      // Acceptance stamp of the newest goal: what /navigation/status carries as
+      // task.goal_stamp. Kept across a link loss on purpose — it is the goal
+      // the client was tracking when the link went down.
+      trackedStamp.current = stampKey(latest.goal_info?.stamp);
       const id = latest.goal_info?.goal_id;
       const key = id?.uuid?.join("-") ?? id?.id ?? "";
       const terminal = [4, 5, 6].includes(latest.status);
@@ -156,16 +174,53 @@ const NavStatus = ({ onCancelGoal }) => {
       }
     });
 
+    // Read-only navigation state (#107): a latched 2 Hz heartbeat from the
+    // platform. Display only — it never writes history, never touches
+    // activeGoal/terminalGoal and is not used by the queue, missions, Blockly
+    // or dock standby. A message counts only when task.goal_stamp equals the
+    // acceptance stamp of the goal this client was tracking, it arrived within
+    // the heartbeat window and its header stamp is fresh.
+    const recomputeRead = () => {
+      const { message, receivedAtMs } = lastRead.current;
+      const robotStamp = getCommandStamp();
+      const next = evaluateRead({
+        message,
+        trackedStamp: trackedStamp.current,
+        receivedAtMs,
+        nowMs: monotonicNowMs(),
+        robotNowS: robotStamp ? toSeconds(robotStamp) : null,
+      });
+      setRead((prev) =>
+        prev.status === next.status && prev.distance === next.distance ? prev : next,
+      );
+    };
+    const navigationStatusTopic = new window.ROSLIB.Topic({
+      ros,
+      name: AppConfig.NAVIGATION_STATUS_TOPIC,
+      messageType: "openamr_nav_msgs/NavigationStatus",
+    });
+    navigationStatusTopic.subscribe((message) => {
+      lastRead.current = { message, receivedAtMs: monotonicNowMs() };
+      recomputeRead();
+    });
+    const readTimer = setInterval(recomputeRead, READ_TICK_MS);
+
     return () => {
       if (activeGoal.current) unconfirmedGoal.current = { key: activeGoal.current };
       statusTopic.unsubscribe();
       feedbackTopic.unsubscribe();
+      navigationStatusTopic.unsubscribe();
+      clearInterval(readTimer);
     };
   }, [ros, linkStatus, telemetryAvailable]);
 
-  const statusInfo = getStatusInfo(navStatus, stopRequested);
+  // The action status topic always wins when it has said something; the
+  // read-only state only fills the Unknown the card shows while it is silent.
+  const shownStatus = navStatus !== 0 ? navStatus : read.status;
+  const shownDistance = navStatus !== 0 ? distRemaining : read.distance;
+  const statusInfo = getStatusInfo(shownStatus, stopRequested);
   const { label, color, dot, explain } = statusInfo;
-  const isActive = navStatus === 1 || navStatus === 2 || navStatus === 3;
+  const isActive = shownStatus === 1 || shownStatus === 2 || shownStatus === 3;
 
   return (
     <div className="dashboard-card px-4 py-1.5 font-[RobotoMono]">
@@ -194,9 +249,9 @@ const NavStatus = ({ onCancelGoal }) => {
             >
               ?
             </button>
-            {isActive && distRemaining !== null && (
+            {isActive && shownDistance !== null && (
               <span className="ml-3 text-xs text-themeTextGray">
-                {distRemaining}m remaining
+                {shownDistance}m remaining
               </span>
             )}
           </div>
