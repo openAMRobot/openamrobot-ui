@@ -132,14 +132,14 @@ latched functional stop, not a safety-rated physical emergency stop.
 
 Renders two stat cards, Velocity and Position, exported as `State` from this
 file. Velocity always comes from `AppConfig.ROBOT_POSE_TOPIC` (`/odom`).
-Position prefers `AppConfig.AMCL_POSE_TOPIC` (badge shows "Map-corrected",
-with "AMCL" in a hover tooltip) but falls back to odometry's own position
-field (badge shows "Estimated", tooltip "Odometry") until the first AMCL
-message arrives — useful to know because the badge itself is a live signal
-of whether localization is publishing at all. It pulls in the `three`
-(Three.js) package, but only for its `Euler`/`Quaternion` classes as a
-quaternion-to-yaw-angle math utility — there's no 3D rendering happening
-here.
+Position comes only from `AppConfig.AMCL_POSE_TOPIC` (badge shows
+"Map-corrected", with "AMCL" in a hover tooltip). Until the first AMCL
+message arrives on this page the card reads "—" with a neutral "No pose"
+badge. That says only that no pose has been received: `/ui/amcl_pose` is
+relayed as a volatile topic that keeps no last message for a late subscriber,
+so a page opened next to a localized, stationary robot also shows "No pose"
+until AMCL publishes again. Odometry's own position is not shown there: it starts at
+0, 0 wherever the robot was switched on, so it is not a map position (#109).
 
 ## SystemHealth — `SystemHealth.jsx`
 

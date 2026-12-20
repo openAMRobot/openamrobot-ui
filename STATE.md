@@ -626,6 +626,26 @@ hardening, not a fix of a reachable defect.
 Evidence: Jest (5 new tests; restoring the old `freshnessLabel` fails 2, the old
 limits check fails 3; full suite passes); no robot or simulation run.
 
+## #109 Map position without an AMCL pose (19 December 2026)
+
+`RobotState` shows the Map position only from `/amcl_pose`. Before the first
+AMCL pose it reads "—" with a neutral "No pose" badge and heading "—": the
+page only knows it has received no pose (`/ui/amcl_pose` is relayed as a
+volatile topic), not that the robot is unlocalized. It no longer falls back
+to the position in `/odom`: odometry starts at 0, 0 wherever the robot was
+switched on, so the bench session on 15 December saw "-0.00, -0.00 m"
+labelled "Estimated" with no localization. Velocity
+still comes from `/odom`. The lesson in `docs/lessons/07-ui-components.md`
+and a comment in `useRobotPose.js` that pointed at the old split are updated.
+Not changed here: velocity reads "0.00" before any odometry arrives; the
+position is not marked stale if AMCL stops or the link is lost (tracked with
+#106); the Robot page's 3D pose still falls back to odometry with a "Pose:
+Estimated" badge (separate follow-up).
+Evidence: Jest (3 new tests, checking the badge text and tone; restoring the
+old `RobotState.jsx` fails the 2 no-pose tests, the AMCL test passes on both; a
+green no-pose badge fails 2, a blue Map-corrected badge fails 1; full suite
+passes); no robot or simulation run.
+
 ## #122 nav2d.js no longer hides window.navigator (19 December 2026)
 
 `web/public/ros/nav2d.js` declared `const navigator` at its top level. It is a
