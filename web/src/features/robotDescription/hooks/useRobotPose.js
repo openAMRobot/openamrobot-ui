@@ -8,7 +8,8 @@ const quatToYaw = (q) =>
 /**
  * Robot's real-world pose in the map frame, Live Mode only.
  *
- * Mirrors the AMCL/odom source split already used by RobotState.jsx: AMCL
+ * AMCL/odom source split (RobotState.jsx used the same split until #109; it
+ * now shows no map position without AMCL): AMCL
  * is the map-corrected pose but only publishes on localization updates,
  * while odom is continuous but frame-local — so odom is used only until
  * the first AMCL pose arrives, then AMCL takes over as source of truth.
