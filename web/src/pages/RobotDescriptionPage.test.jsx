@@ -285,3 +285,56 @@ it("keeps unapproved model identity, revision and calibration unavailable", asyn
  expect(within(readout).getByText("Running source revision").nextSibling).toHaveTextContent("Not reported");
  expect(within(readout).getByText("Calibration references").nextSibling).toHaveTextContent("Not reported");
 });
+
+describe("Live Mode pose of the 3D model (#109 follow-up)", () => {
+  const ODOM = {
+    pose: {
+      pose: {
+        position: { x: 0.4, y: -0.2, z: 0 },
+        orientation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+    },
+    twist: { twist: { linear: { x: 0 }, angular: { z: 0 } } },
+  };
+  const AMCL = {
+    pose: {
+      pose: {
+        position: { x: 1.5, y: 2.5, z: 0 },
+        orientation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+    },
+  };
+  // Every subscriber of a topic, if any: the page may have none on /odom.
+  const deliverAll = (name, msg) =>
+    act(() => {
+      topics
+        .filter((t) => t.opts.name === name)
+        .forEach((t) => t.subscribe.mock.calls.forEach(([cb]) => cb(msg)));
+    });
+  const lastScenePose = () =>
+    useRobotScene.mock.calls[useRobotScene.mock.calls.length - 1][0].pose;
+  const poseBadge = () =>
+    screen.getByText(/^(No pose|Pose: .*)$/).closest(".status-badge");
+
+  it("odometry alone gives the model no pose and a neutral No pose badge", async () => {
+    localStorage.setItem("robotDescriptionMode", "live");
+    await renderPage();
+    deliverAll("/odom", ODOM);
+
+    expect(lastScenePose()).toBeNull();
+    expect(poseBadge()).toHaveTextContent(/^No pose$/);
+    expect(poseBadge()).toHaveClass("status-badge--neutral");
+    expect(screen.queryByText(/Estimated/)).toBeNull();
+  });
+
+  it("an AMCL pose places the model and reads Pose: Map-corrected", async () => {
+    localStorage.setItem("robotDescriptionMode", "live");
+    await renderPage();
+    deliverAll("/odom", ODOM);
+    deliverAll("/ui/amcl_pose", AMCL);
+
+    expect(lastScenePose()).toEqual({ x: 1.5, y: 2.5, yaw: 0 });
+    expect(poseBadge()).toHaveTextContent(/^Pose: Map-corrected$/);
+    expect(poseBadge()).toHaveClass("status-badge--success");
+  });
+});
