@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { AppConfig } from "../../../shared/constants";
 
@@ -8,19 +8,20 @@ const quatToYaw = (q) =>
 /**
  * Robot's real-world pose in the map frame, Live Mode only.
  *
- * AMCL/odom source split (RobotState.jsx used the same split until #109; it
- * now shows no map position without AMCL): AMCL
- * is the map-corrected pose but only publishes on localization updates,
- * while odom is continuous but frame-local — so odom is used only until
- * the first AMCL pose arrives, then AMCL takes over as source of truth.
+ * From AMCL only (#109 follow-up, same rule as RobotState.jsx). Wheel odometry is
+ * not used, not even until the first AMCL pose: it is in the odom frame and starts
+ * at 0, 0 wherever the robot was switched on, so placing the model at it next to
+ * Nav2's path (map frame) would draw the robot in the wrong place. Until the first
+ * AMCL pose, pose and source are null and the model stays at the origin.
+ * /ui/amcl_pose is relayed as a volatile topic, so a page opened after AMCL's last
+ * publish has no pose until AMCL publishes again: null means "no pose received
+ * here", not "the robot is not localized".
  */
 export default function useRobotPose({ mode, ros }) {
   const [pose, setPose] = useState(null);
   const [source, setSource] = useState(null);
-  const amclActiveRef = useRef(false);
 
   useEffect(() => {
-    amclActiveRef.current = false;
     if (mode !== "live" || !ros || !window.ROSLIB) {
       setPose(null);
       setSource(null);
@@ -36,28 +37,12 @@ export default function useRobotPose({ mode, ros }) {
       const pos = msg?.pose?.pose?.position;
       const ori = msg?.pose?.pose?.orientation;
       if (!pos || !ori) return;
-      amclActiveRef.current = true;
       setSource("amcl");
-      setPose({ x: pos.x, y: pos.y, yaw: quatToYaw(ori) });
-    });
-
-    const odomTopic = new window.ROSLIB.Topic({
-      ros,
-      name: AppConfig.ROBOT_POSE_TOPIC,
-      messageType: "nav_msgs/Odometry",
-    });
-    odomTopic.subscribe((msg) => {
-      if (amclActiveRef.current) return;
-      const pos = msg?.pose?.pose?.position;
-      const ori = msg?.pose?.pose?.orientation;
-      if (!pos || !ori) return;
-      setSource("odom");
       setPose({ x: pos.x, y: pos.y, yaw: quatToYaw(ori) });
     });
 
     return () => {
       amclTopic.unsubscribe();
-      odomTopic.unsubscribe();
       setPose(null);
       setSource(null);
     };

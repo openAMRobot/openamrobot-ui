@@ -33,10 +33,11 @@ const DescriptionModeBanner = ({
                 drive is a velocity for the whole base, sent on{" "}
                 <code>/ui/cmd_vel</code> and arbitrated by the platform, so
                 sliders here are <strong>read-only telemetry</strong>, never a
-                command to the physical robot. The model is also positioned at
-                its real map-frame pose and Nav2&apos;s current planned path is
-                drawn as a line — the ground grid stays a fixed reference, it
-                is not the actual occupancy map.
+                command to the physical robot. Once an AMCL pose arrives, the
+                model is positioned at its map-frame pose; until then it stays
+                at the origin. Nav2&apos;s current planned path is drawn as a
+                line — the ground grid stays a fixed reference, it is not the
+                actual occupancy map.
               </>
             ) : (
               <>
@@ -63,20 +64,12 @@ const DescriptionModeBanner = ({
             title={
               poseSource === "amcl"
                 ? "AMCL — position corrected against the map"
-                : poseSource === "odom"
-                ? "Odometry — estimated from wheel movement only, not yet corrected against the map"
-                : undefined
+                : "No AMCL pose received on this page yet. Localization state unknown. The model is drawn at the origin, not at the robot's position. Wheel odometry is not used: it is not a map position."
             }
           >
             <StatusBadge
-              status={poseSource ? "success" : "idle"}
-              label={
-                poseSource === "amcl"
-                  ? "Pose: Map-corrected"
-                  : poseSource === "odom"
-                  ? "Pose: Estimated"
-                  : "No pose yet"
-              }
+              status={poseSource === "amcl" ? "success" : "unknown"}
+              label={poseSource === "amcl" ? "Pose: Map-corrected" : "No pose"}
             />
           </span>
           <StatusBadge

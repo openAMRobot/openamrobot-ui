@@ -645,3 +645,20 @@ Evidence: Jest (3 new tests, checking the badge text and tone; restoring the
 old `RobotState.jsx` fails the 2 no-pose tests, the AMCL test passes on both; a
 green no-pose badge fails 2, a blue Map-corrected badge fails 1; full suite
 passes); no robot or simulation run.
+
+## Robot page pose without an AMCL pose (#109 follow-up, 19 December 2026)
+
+`useRobotPose` (the 3D model's pose on the Robot and Upper Body pages) uses
+only `/ui/amcl_pose`. It no longer falls back to `/odom` before the first AMCL
+pose: odometry is in the odom frame, so the model was drawn in the wrong place
+next to Nav2's path (map frame), and the Robot page badge read "Pose:
+Estimated" in green. Without an AMCL pose the model stays at the origin and the
+badge reads "No pose" in a neutral tone, with a tooltip that no pose was
+received on this page (`/ui/amcl_pose` is relayed as a volatile topic, so this
+is not a claim that the robot is unlocalized). The Live Mode text and
+`docs/lessons/06-the-pages.md` say the same.
+Evidence: Jest (11 new tests for the hook, the banner and the page; restoring
+the hook, the banner or both from main fails 2, 4 and 5; 6 mutations, badge
+tones, label, heading, Live Mode gate and banner text, each fail at least one;
+full suite passes); desktop Chrome dev build: "No pose" neutral with no robot,
+"Pose: Map-corrected" green in Demo Mode. No robot or simulation run.

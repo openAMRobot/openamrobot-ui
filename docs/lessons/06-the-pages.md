@@ -267,8 +267,10 @@ unavailable.
 - **Description Mode** vs **Live Mode** (the switch near the top): Description
   Mode loads the model locally and needs no ROS connection at all — joint
   sliders just pose the 3D viewer. Live Mode instead subscribes to real
-  `/joint_states` and pose topics, so the model reflects the actual robot —
-  its joint sliders become read-only, since this robot only takes one base
+  `/joint_states` and to the AMCL pose (`/ui/amcl_pose`), so the model reflects
+  the actual robot. Until an AMCL pose arrives on the page the model stays at
+  the origin with a neutral "No pose" badge; wheel odometry is not used, since
+  it is not a map position. Its joint sliders become read-only, since this robot only takes one base
   velocity for both drive wheels (sent on `/ui/cmd_vel`), not a per-joint position command a
   slider could safely drive.
 - The **Kinematic Tree** shows every link and joint, `FIXED` or movable, in
