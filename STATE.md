@@ -657,10 +657,16 @@ connected" badge still showed, from the event), `npm run dev` stayed blank
 had no user agent. The function is now `startNavigator`. A new test loads every
 script of `index.html` in jsdom and checks that each browser global still
 resolves to the browser's value, and parses each script for any top-level
-const, let, var, function or class named like a browser global.
-Evidence: Jest (6 new tests; with nav2d.js from main 3 fail; 7 mutations, a
+const, let, var, function or class named like a browser global. The script list
+is read from `index.html` with a DOM parser, so any attribute quoting is found;
+a script counts when the browser runs it as a classic script (no type, or a
+JavaScript type of the HTML standard such as text/javascript1.5), and module,
+other-type and remote scripts are skipped.
+Evidence: Jest (8 new tests; with nav2d.js from main 3 fail; 7 mutations, a
 browser-global name added to nav2d.js, ros2d.js, roslib.js, easeljs.js or a new
-index.html script, each fail at least one test; full suite passes); desktop
+index.html script, each fail at least one test; 10 mutations of the script
+list, each fail at least one test; desktop Chrome ran the same script types as
+the list keeps; full suite passes); desktop
 Chrome: the dev build renders, and with a simulated gamepad (getGamepads
 replaced on Navigator, not hardware) the Joystick read it 0 times in 1 s on the
 main build and 60 times with the fix. No physical gamepad was tested.

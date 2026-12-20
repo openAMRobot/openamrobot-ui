@@ -19,12 +19,63 @@ const PUBLIC_DIR = path.join(__dirname, "..", "..", "public");
 // "Not implemented" messages are expected here, so the page console is muted.
 const quietConsole = () => new VirtualConsole();
 
+// The JavaScript MIME types of the HTML standard: a script with one of these runs as
+// a classic script, older ones such as text/javascript1.5 included. Anything else,
+// "module", "text/babel" or a type with parameters, is not run as a classic script.
+const JAVASCRIPT_TYPES = new Set([
+  "application/ecmascript",
+  "application/javascript",
+  "application/x-ecmascript",
+  "application/x-javascript",
+  "text/ecmascript",
+  "text/javascript",
+  "text/javascript1.0",
+  "text/javascript1.1",
+  "text/javascript1.2",
+  "text/javascript1.3",
+  "text/javascript1.4",
+  "text/javascript1.5",
+  "text/jscript",
+  "text/livescript",
+  "text/x-ecmascript",
+  "text/x-javascript",
+]);
+
+// The standard's rule: no type (or an empty one) and no language means JavaScript;
+// with no type, a language attribute gives the type "text/<language>".
+function isClassicScript(script) {
+  const type = script.getAttribute("type");
+  const language = script.getAttribute("language");
+  let typeString;
+  if (type !== null) typeString = type;
+  else if (language) typeString = `text/${language}`;
+  else return true;
+  typeString = typeString.trim().toLowerCase();
+  return typeString === "" || JAVASCRIPT_TYPES.has(typeString);
+}
+
+// The local classic scripts of a page, in document order, as paths under web/public.
+// Read with a DOM parser, so any attribute quoting and letter case is found, and a
+// commented-out script is not. A nomodule script is kept: older browsers run it. Remote http(s) scripts are skipped: the test cannot
+// read them. Any other src that is not a file here fails the test when it is read.
+function classicScriptSrcs(html) {
+  const { document } = new JSDOM(html).window;
+  return [...document.querySelectorAll("script[src]")]
+    .filter(isClassicScript)
+    .map((script) => script.getAttribute("src").trim())
+    .filter((src) => src !== "" && !/^(https?:)?\/\//i.test(src))
+    .map((src) =>
+      src
+        .replace(/[?#].*$/, "")
+        .replace(/^%PUBLIC_URL%/, "")
+        .replace(/^\.?\//, ""),
+    );
+}
+
 function classicScripts() {
-  const html = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8");
-  return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)]
-    .map((m) => m[1])
-    .filter((src) => !/^(https?:)?\/\//.test(src))
-    .map((src) => src.replace(/^\.?\//, ""));
+  return classicScriptSrcs(
+    fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8"),
+  );
 }
 
 // Browser global names: everything on a jsdom window and its prototypes, plus the
@@ -148,6 +199,76 @@ describe("classic scripts in web/public do not hide browser globals (#122)", () 
     expect(classicScripts()).toEqual(
       expect.arrayContaining(["ros/nav2d.js", "ros/ros2d.js", "ros/roslib.js"]),
     );
+  });
+
+  it("the script list keeps local classic scripts in order, with any quoting, and skips modules, other types and remote scripts", () => {
+    const html = [
+      '<script defer src="./ros/a.js"></script>',
+      "<script defer src='./ros/b.js'></script>",
+      "<SCRIPT SRC=ros/c.js></SCRIPT>",
+      '<script type="text/javascript" src="/ros/d.js"></script>',
+      '<script type="" src="ros/e.js"></script>',
+      '<script type=" TEXT/JavaScript1.5 " src="ros/f.js"></script>',
+      '<script language="javascript" src="ros/g.js"></script>',
+      '<script src="%PUBLIC_URL%/ros/h.js?v=2"></script>',
+      '<script type="module" src="./ros/module.js"></script>',
+      '<script type="application/json" src="./ros/data.json"></script>',
+      '<script type="text/babel" src="./ros/babel.js"></script>',
+      '<script type="text/javascript; charset=utf-8" src="./ros/params.js"></script>',
+      '<script language="vbscript" src="./ros/vb.js"></script>',
+      '<script src="https://cdn.example.com/remote.js"></script>',
+      '<script src="//cdn.example.com/protocol-relative.js"></script>',
+      '<script src=""></script>',
+      '<!-- <script src="./ros/commented-out.js"></script> -->',
+      "<script>var inline = 1;</script>",
+    ].join("\n");
+    expect(classicScriptSrcs(html)).toEqual([
+      "ros/a.js",
+      "ros/b.js",
+      "ros/c.js",
+      "ros/d.js",
+      "ros/e.js",
+      "ros/f.js",
+      "ros/g.js",
+      "ros/h.js",
+    ]);
+  });
+
+  it("the script list agrees with which classic scripts the page engine runs, for each type and language attribute", () => {
+    // jsdom runs classic scripts by the same standard as the browser (desktop Chrome
+    // gave the same result for these attributes). Each inline script sets a flag if run.
+    // jsdom runs no module scripts, and the list skips them: they cannot hide a global.
+    const types = [
+      null,
+      "",
+      " TEXT/JavaScript1.5 ",
+      "text/jscript",
+      "application/x-javascript",
+      "module",
+      "text/babel",
+      "application/json",
+      "text/javascript; charset=utf-8",
+    ];
+    const languages = ["javascript", "vbscript"];
+    const tag = (attr, i) => `<script ${attr} src="ros/s${i}.js"></script>`;
+    const attrs = [
+      ...types.map((t) => (t === null ? "" : `type="${t}"`)),
+      ...languages.map((l) => `language="${l}"`),
+    ];
+    const listed = classicScriptSrcs(attrs.map(tag).join(""));
+    const { window } = new JSDOM(
+      attrs
+        .map((a, i) => `<script ${a}>window.ran${i} = true;</script>`)
+        .join(""),
+      { runScripts: "dangerously", virtualConsole: quietConsole() },
+    );
+    attrs.forEach((a, i) => {
+      expect([a, listed.includes(`ros/s${i}.js`)]).toEqual([
+        a,
+        window[`ran${i}`] === true,
+      ]);
+    });
+    window.close();
   });
 
   it("after every script of index.html, each browser global still resolves to the browser's own value", () => {
