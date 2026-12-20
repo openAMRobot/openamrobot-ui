@@ -645,3 +645,28 @@ Evidence: Jest (3 new tests, checking the badge text and tone; restoring the
 old `RobotState.jsx` fails the 2 no-pose tests, the AMCL test passes on both; a
 green no-pose badge fails 2, a blue Map-corrected badge fails 1; full suite
 passes); no robot or simulation run.
+
+## #122 nav2d.js no longer hides window.navigator (19 December 2026)
+
+`web/public/ros/nav2d.js` declared `const navigator` at its top level. It is a
+classic script, so that name hid the browser's `navigator` from every later
+script, the React bundle included: the Joystick's gamepad poll read
+`navigator.getGamepads` from the function and never read a pad (the "Gamepad
+connected" badge still showed, from the event), `npm run dev` stayed blank
+(react-dom's dev build reads `navigator.userAgent`), and the support package
+had no user agent. The function is now `startNavigator`. A new test loads every
+script of `index.html` in jsdom and checks that each browser global still
+resolves to the browser's value, and parses each script for any top-level
+const, let, var, function or class named like a browser global. The script list
+is read from `index.html` with a DOM parser, so any attribute quoting is found;
+a script counts when the browser runs it as a classic script (no type, or a
+JavaScript type of the HTML standard such as text/javascript1.5), and module,
+other-type and remote scripts are skipped.
+Evidence: Jest (8 new tests; with nav2d.js from main 3 fail; 7 mutations, a
+browser-global name added to nav2d.js, ros2d.js, roslib.js, easeljs.js or a new
+index.html script, each fail at least one test; 10 mutations of the script
+list, each fail at least one test; desktop Chrome ran the same script types as
+the list keeps; full suite passes); desktop
+Chrome: the dev build renders, and with a simulated gamepad (getGamepads
+replaced on Navigator, not hardware) the Joystick read it 0 times in 1 s on the
+main build and 60 times with the fix. No physical gamepad was tested.
