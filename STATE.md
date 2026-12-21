@@ -566,3 +566,17 @@ and the Playwright route smoke test (Demo Mode); no robot or simulation run.
 ## #68 UI integration inventory (4 December 2026)
 
 Refreshed the post-rc.1 inventory against main 632d2725. The proposal records merged bridge policy, the replacement twin drafts, the Upper Body page, and the shared Reporting adapter requirement.
+
+## #127 Non-blocking replacement question (21 December 2026)
+
+On `5d4838e7` the long two-client C5 iii simulation sent a replacement in
+8 of 8 trials; the platform refused all eight. The Map page now uses an
+in-page dialog instead of blocking the browser event loop. It includes Stop
+(software). A Stop, unknown lock, lost connection, change of active goal,
+hidden page or expiry discards the request. The UI question lasts at most
+90 seconds, checked again at acceptance. Neither Resume nor reconnect accepts
+it. The additional 500 ms observation after acceptance uses local receipt time;
+it cannot establish generation time for an unstamped Boolean.
+Evidence: Jest with mock ROS and fake timers, including the 10 s and 60 s cases.
+The release owner must repeat C4/C5 in simulation before a repin. No hardware
+run or safety claim.

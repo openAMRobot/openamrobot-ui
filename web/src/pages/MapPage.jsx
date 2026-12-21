@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-import { useRos, useRuntimeConfig } from "../app/App";
+import { useRos, useRosStatus, useRuntimeConfig } from "../app/App";
 import { AppConfig } from "../shared/constants";
 
 import Map from "../components/Map";
@@ -20,16 +20,49 @@ import useSavedWaypoints from "../shared/hooks/useSavedWaypoints";
 import useKeepoutZones from "../shared/hooks/useKeepoutZones";
 import { softwareStop } from "../shared/motion/softwareStop";
 import { subscribeAbort } from "../shared/motion/abortBus";
-import { useMotionGate } from "../shared/motion/motionGate";
+import { subscribeMotionGate, useMotionGate } from "../shared/motion/motionGate";
 import { navGoalBlockedReason } from "../shared/motion/navGoalGate";
+import { hasBounds, isPoseInside } from "../shared/map/mapBounds";
+import { awaitConfirmedRelease } from "../shared/map/confirmedLockCheck";
 
 const INITIAL_POSE_COV = [
   0.25, 0, 0, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0685,
 ];
 
+// Long enough for the 60 s two-client check, but never an indefinite intent.
+const QUESTION_MS = 90_000;
+
+// showModal uses the browser top layer (including in fullscreen), not the
+// blocking JS confirm loop. Keep Stop available inside the dialog too.
+function ReplaceGoalQuestion({ request, onCancel, onReplace, onStop }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const node = dialog.current;
+    if (node.showModal) node.showModal();
+    else node.open = true;
+    return () => node.close?.();
+  }, []);
+  const { x, y } = request.pose.position;
+  return (
+    <dialog ref={dialog} aria-labelledby="replace-title" onCancel={(event) => {
+      event.preventDefault();
+      onCancel();
+    }} className="fixed inset-0 m-auto w-96 max-w-[94vw] rounded-xl border border-borderSubtle bg-bgCard p-5 text-textWhiteHover shadow-xl backdrop:bg-black/60">
+      <h2 id="replace-title" className="text-lg font-semibold">Replace the active goal?</h2>
+      <p className="my-3 text-sm">New target: ({x.toFixed(2)}, {y.toFixed(2)}) m. Cancel keeps the current goal. This question expires after 90 seconds.</p>
+      <div className="flex gap-3">
+        <button type="button" className="flex-1 rounded-lg border p-3" onClick={onCancel}>Cancel</button>
+        <button type="button" className="flex-1 rounded-lg bg-themeBlue p-3 text-white" onClick={onReplace}>Replace goal</button>
+      </div>
+      <button type="button" className="mt-3 w-full rounded-lg bg-red-700 p-3 font-bold text-white" onClick={onStop}>Stop (software)</button>
+    </dialog>
+  );
+}
+
 const MapPage = () => {
   const ros = useRos();
+  const linkStatus = useRosStatus();
   const { config } = useRuntimeConfig();
   const mapRef = useRef(null);
 
@@ -58,6 +91,15 @@ const MapPage = () => {
   const [queueExecuting, setQueueExecuting] = useState(false);
   const queueExecutingRef = useRef(false);
   const queueIdxRef = useRef(0);
+  const terminalGoalRef = useRef(null);
+  // True while a goal is accepted/running, from the action status list. Used
+  // only to ask before a manual goal replaces it (see sendManualGoal).
+  const activeGoalRef = useRef(false);
+  const activeKey = useRef(null);
+  const [question, setQuestion] = useState(null);
+  // Ref, not React state, is authoritative even for Stop + Resume in one render.
+  const questionRef = useRef(null);
+  const pendingConfirmRef = useRef(null);
 
   const { waypoints, addWaypoint, removeWaypoint } = useSavedWaypoints();
   // Zones are managed on the Config page; calling the hook here just re-pushes
@@ -113,9 +155,42 @@ const MapPage = () => {
     return () => amclTopic.unsubscribe();
   }, [ros]);
 
+  const discardReplacement = useCallback((reason) => {
+    const request = questionRef.current;
+    if (!request && !pendingConfirmRef.current) return;
+    questionRef.current = null;
+    clearTimeout(request?.timer);
+    setQuestion(null);
+    pendingConfirmRef.current?.();
+    pendingConfirmRef.current = null;
+    if (reason) toast.warn(`Goal not sent: ${reason}`);
+  }, []);
+
+  useEffect(() => {
+    const stop = subscribeAbort((reason) => discardReplacement(reason || "Stopped"));
+    const gate = subscribeMotionGate((state) => {
+      const reason = navGoalBlockedReason(state);
+      if (reason) discardReplacement(reason);
+    });
+    const hide = () => {
+      if (document.hidden) discardReplacement("page hidden");
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      stop();
+      gate();
+      document.removeEventListener("visibilitychange", hide);
+      discardReplacement();
+    };
+  }, [ros, linkStatus, discardReplacement]);
+
   // Nav status: advance waypoint queue on Succeeded
   useEffect(() => {
-    if (!ros || !window.ROSLIB) return;
+    if (linkStatus !== "connected" || !ros || !window.ROSLIB) {
+      window.NAV2D?.clearGoalPose?.();
+      window.NAV2D?.clearPath?.();
+      return;
+    }
 
     const statusTopic = new window.ROSLIB.Topic({
       ros,
@@ -124,9 +199,21 @@ const MapPage = () => {
     });
 
     statusTopic.subscribe((msg) => {
-      if (!queueExecutingRef.current) return;
-      if (!msg.status_list?.length) return;
+      if (!msg.status_list?.length) {
+        discardReplacement("goal state unavailable");
+        return;
+      }
       const latest = msg.status_list[msg.status_list.length - 1];
+      activeGoalRef.current = [1, 2, 3].includes(latest.status);
+      const key = latest.goal_info?.goal_id?.uuid?.join("-");
+      if (!activeGoalRef.current || key !== activeKey.current) discardReplacement("active goal changed");
+      activeKey.current = key;
+      if (![4, 5, 6].includes(latest.status)) return;
+      if (key && terminalGoalRef.current === key) return;
+      terminalGoalRef.current = key;
+      window.NAV2D?.clearGoalPose?.();
+      window.NAV2D?.clearPath?.();
+      if (!queueExecutingRef.current) return;
 
       if (latest.status === 4) {
         const next = queueIdxRef.current + 1;
@@ -154,15 +241,71 @@ const MapPage = () => {
     });
 
     return () => statusTopic.unsubscribe();
-  }, [ros]);
+  }, [ros, linkStatus, discardReplacement]);
+
+  // The queue and missions do not ask. Never overwrite a pending destination.
+  const sendManualGoal = (pose, onSent = () => {}) => {
+    if (questionRef.current || pendingConfirmRef.current) return "refused";
+    const blocked = navGoalBlockedReason();
+    if (blocked) {
+      toast.warn(`Goal not sent: ${blocked}`);
+      return "refused";
+    }
+    const bounds = window.NAV2D?.mapBounds;
+    if (hasBounds(bounds) && !isPoseInside(pose, bounds)) {
+      toast.warn("Goal not sent: outside the map");
+      return "refused";
+    }
+    if (!activeGoalRef.current) {
+      if (!publishGoal(pose)) return "refused";
+      onSent();
+      return "sent";
+    }
+    const request = { pose, onSent, deadline: performance.now() + QUESTION_MS };
+    request.timer = setTimeout(() => {
+      if (questionRef.current === request) discardReplacement("question expired");
+    }, QUESTION_MS);
+    questionRef.current = request;
+    setQuestion(request);
+    return "asked";
+  };
+
+  const acceptReplacement = (request) => {
+    if (questionRef.current !== request) return;
+    const blocked = navGoalBlockedReason();
+    if (blocked || document.hidden || performance.now() >= request.deadline) {
+      discardReplacement(blocked || "question expired");
+      return;
+    }
+    discardReplacement();
+    deactivateMode();
+    pendingConfirmRef.current = awaitConfirmedRelease({
+      ros,
+      onResult: (result) => {
+        pendingConfirmRef.current = null;
+        if (!result.ok) {
+          if (result.reason !== "cancelled") toast.warn(`Goal not sent: ${result.reason}`);
+          return;
+        }
+        if (publishGoal(request.pose)) request.onSent();
+      },
+    });
+  };
 
   // Every Nav2 goal from this page goes through here. While the stop lock is
   // engaged or unknown no goal is sent (shared/motion/navGoalGate.js), so no
-  // goal can wait and run after Resume. Returns true when the goal was sent.
+  // goal can wait and run after Resume. A pose outside the map message's
+  // occupancy grid is refused before publishing, so it cannot pre-empt a goal.
+  // Returns true when the goal was sent.
   const publishGoal = (pose) => {
     const blocked = navGoalBlockedReason();
     if (blocked) {
       toast.warn(`Goal not sent: ${blocked}`);
+      return false;
+    }
+    const bounds = window.NAV2D?.mapBounds;
+    if (hasBounds(bounds) && !isPoseInside(pose, bounds)) {
+      toast.warn("Goal not sent: outside the map");
       return false;
     }
     if (!goalPoseTopic.current) return false;
@@ -185,11 +328,13 @@ const MapPage = () => {
   };
 
   const goToWaypoint = useCallback((wp) => {
-    const sent = publishGoal({
-      position: { x: wp.x, y: wp.y, z: 0 },
-      orientation: { x: 0, y: 0, z: wp.z, w: wp.w },
-    });
-    if (sent) toast.success(`Navigating to "${wp.name}"`);
+    sendManualGoal(
+      {
+        position: { x: wp.x, y: wp.y, z: 0 },
+        orientation: { x: 0, y: 0, z: wp.z, w: wp.w },
+      },
+      () => toast.success(`Navigating to "${wp.name}"`),
+    );
   }, []);
 
   // The three map right-click context-menu actions (Map.jsx's onContext*
@@ -197,9 +342,10 @@ const MapPage = () => {
   // corresponding mode-button flow above, just without requiring a mode to
   // be active first or a heading drag (orientation defaults to identity).
   const sendGoalAt = (pose) => {
-    if (!publishGoal(pose)) return;
-    toast.success(
-      `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(2)}) m`,
+    sendManualGoal(pose, () =>
+      toast.success(
+        `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(2)}) m`,
+      ),
     );
   };
 
@@ -254,6 +400,14 @@ const MapPage = () => {
     };
   }, [goToWaypoint]);
 
+  const deactivateMode = useCallback(() => {
+    if (window.NAV2D) {
+      window.NAV2D.arePointsSettable = false;
+      window.NAV2D._poseCallback = null;
+    }
+    setMode(null);
+  }, []);
+
   // Install the direct NAV2D callback — fires synchronously from stagemouseup,
   // no DOM bubbling or setTimeout needed.
   const installCallback = useCallback(() => {
@@ -261,12 +415,15 @@ const MapPage = () => {
     window.NAV2D._poseCallback = (pose) => {
       const m = modeRef.current;
       if (m === "goal") {
-        if (!publishGoal(pose)) return;
-        toast.success(
-          `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(
-            2,
-          )}) m`,
+        const outcome = sendManualGoal(pose, () =>
+          toast.success(
+            `Goal: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(
+              2,
+            )}) m`,
+          ),
         );
+        // Cancel keeps selection armed; acceptance consumes it in acceptReplacement.
+        if (outcome === "sent") deactivateMode();
       } else if (m === "pose") {
         if (!initialPoseTopic.current) return;
         initialPoseTopic.current.publish(
@@ -314,20 +471,13 @@ const MapPage = () => {
     [installCallback],
   );
 
-  const deactivateMode = useCallback(() => {
-    if (window.NAV2D) {
-      window.NAV2D.arePointsSettable = false;
-      window.NAV2D._poseCallback = null;
-    }
-    setMode(null);
-  }, []);
-
   // Re-install callback whenever mode changes so the closure always has the right mode
   useEffect(() => {
     if (modeRef.current !== null) installCallback();
   }, [mode, installCallback]);
 
   const cancelGoal = useCallback(() => {
+    discardReplacement();
     if (!cancelClient.current) return;
     cancelClient.current.callService(
       new window.ROSLIB.ServiceRequest({
@@ -339,7 +489,8 @@ const MapPage = () => {
       () => toast.info("Navigation canceled"),
       (err) => console.warn("Cancel failed:", err),
     );
-  }, []);
+    deactivateMode();
+  }, [deactivateMode, discardReplacement]);
 
   // Same Stop (software) as the status bar: engage the platform stop lock,
   // cancel every active Nav2 and docking goal, abort programs and missions.
@@ -361,12 +512,21 @@ const MapPage = () => {
     [],
   );
 
+  // Goal, pose and waypoint modes are armed gestures: Stop (software) from
+  // anywhere and a lost link both leave them.
+  useEffect(() => subscribeAbort(() => deactivateMode()), [deactivateMode]);
+  useEffect(() => {
+    if (linkStatus !== "connected") deactivateMode();
+  }, [linkStatus, deactivateMode]);
+
   const sendHome = useCallback(() => {
-    const sent = publishGoal({
-      position: { x: 0, y: 0, z: 0 },
-      orientation: { x: 0, y: 0, z: 0, w: 1 },
-    });
-    if (sent) toast.info("Navigating to home position (0, 0) m");
+    sendManualGoal(
+      {
+        position: { x: 0, y: 0, z: 0 },
+        orientation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+      () => toast.info("Navigating to home position (0, 0) m"),
+    );
   }, []);
 
   const executeQueue = useCallback(() => {
@@ -422,6 +582,14 @@ const MapPage = () => {
 
   return (
     <>
+      {question && (
+        <ReplaceGoalQuestion
+          request={question}
+          onCancel={() => discardReplacement()}
+          onReplace={() => acceptReplacement(question)}
+          onStop={emergencyStop}
+        />
+      )}
       <ToastContainer position="bottom-right" theme="dark" />
 
       <div className="flex min-h-[calc(100vh-145px)] flex-col gap-2 py-2 sm:py-3">
