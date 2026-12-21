@@ -684,3 +684,14 @@ it cannot establish generation time for an unstamped Boolean.
 Evidence: Jest with mock ROS and fake timers, including the 10 s and 60 s cases.
 The release owner must repeat C4/C5 in simulation before a repin. No hardware
 run or safety claim.
+
+## #128 Saved waypoint pins are display-only (21 December 2026)
+
+Removed the pin click listener and the Map page's saved-pin dispatch callback.
+Use the named list button to navigate to a saved waypoint. Pin size after
+reload (#129) is unchanged. Chromium with an intercepted WebSocket, Goal off:
+clicking a pin and another map point before and after reload published no
+`/goal_pose` on the fixed build. The list button published one matching goal;
+Cancel on an active-goal replacement published no additional goal. The same
+browser test failed on `193c6d58`. Software test only, not Gazebo, hardware
+acceptance or safety evidence. Release selection still requires qualification.
