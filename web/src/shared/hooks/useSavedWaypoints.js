@@ -13,8 +13,8 @@ export const loadWaypoints = () => {
 /**
  * Named, persisted goal poses ("Dock", "Loading bay") — single source of
  * truth shared between WaypointLibrary.jsx's list UI and the map's saved-
- * waypoint pins/context menu, so both can add/remove/click-to-go against
- * the same list. Also keeps window.NAV2D.savedWaypointItems (the map pins)
+ * display-only pins. Only the library button selects a saved destination.
+ * Also keeps window.NAV2D.savedWaypointItems (the map pins)
  * in sync any time the list changes, from whichever page owns this hook.
  */
 export default function useSavedWaypoints() {

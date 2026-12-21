@@ -229,14 +229,27 @@ describe("#117 point 4: replacing an active goal asks first", () => {
     expect(goalsSent()).toHaveLength(0);
   });
 
-  it("a saved-waypoint pin asks while a goal is active", () => {
+  it("#128 does not wire a saved-pin action after remount, but the list button still sends", () => {
+    localStorage.setItem("openamrSavedWaypoints", JSON.stringify([
+      { id: 42, name: "Bay128", x: 1, y: 2, z: 0, w: 1 },
+    ]));
+    renderMap().unmount();
+    renderMap();
+    expect(Object.hasOwn(window.NAV2D, "_savedWaypointClickCallback")).toBe(false);
+    expect(goalsSent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /▸ Bay128/ }));
+    expect(goalsSent()).toHaveLength(1);
+    expect(goalsSent()[0].pose.position).toMatchObject({ x: 1, y: 2 });
+  });
+
+  it("the explicit saved-waypoint button asks while a goal is active", () => {
     localStorage.setItem(
       "openamrSavedWaypoints",
       JSON.stringify([{ id: 42, name: "Dock", x: 0, y: 0, z: 0, w: 1 }]),
     );
     renderMap();
     emitNavStatus(2);
-    act(() => window.NAV2D._savedWaypointClickCallback(42));
+    fireEvent.click(screen.getByRole("button", { name: /▸ Dock/ }));
     answer("Cancel");
     expect(goalsSent()).toHaveLength(0);
   });

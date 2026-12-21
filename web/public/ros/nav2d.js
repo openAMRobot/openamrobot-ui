@@ -27,7 +27,6 @@ window.NAV2D.costmapTopics = {};
 window.NAV2D.keepoutItems = [];
 window.NAV2D.queuedWaypointItems = [];
 window.NAV2D.savedWaypointItems = [];
-window.NAV2D._savedWaypointClickCallback = null;
 window.NAV2D.layerState = {
   map: true,
   costmap: false,
@@ -598,13 +597,8 @@ window.NAV2D.clearQueuedWaypoints = () => {
   window.NAV2D.setQueuedWaypoints([]);
 };
 
-// Renders named, localStorage-persisted "saved waypoints" (see
-// useSavedWaypoints.js / WaypointLibrary.jsx) as clickable pins, distinct
-// from the ephemeral client-side queue above and the backend's own
-// /WayPoints_topic markers. Clicking a pin fires
-// window.NAV2D._savedWaypointClickCallback(id) — set by whichever page owns
-// the saved-waypoints list — mirroring the existing _poseCallback pattern
-// used for map clicks.
+// Saved pins are display-only, regardless of their rendered size (#128).
+// Only the named button in WaypointLibrary selects a saved destination.
 window.NAV2D.setSavedWaypoints = (waypoints) => {
   const scene = getScene();
   if (!scene) return;
@@ -618,7 +612,7 @@ window.NAV2D.setSavedWaypoints = (waypoints) => {
   });
 
   window.NAV2D.savedWaypointItems = (waypoints || []).map((wp) => {
-    // Violet accent — a saved/interactive place, not a status or the
+    // Violet accent — a saved place, not a status or the
     // in-flight goal (amber) or queued-run waypoint (teal) markers.
     const marker = createCanvasPoint(18, { r: 139, g: 92, b: 246, a: 1 });
     marker.x = wp.x;
@@ -631,15 +625,7 @@ window.NAV2D.setSavedWaypoints = (waypoints) => {
     });
     scaleMarkerToScene(marker, scene);
     marker.visible = window.NAV2D.layerState?.waypoints !== false;
-    marker.cursor = "pointer";
-    marker.addEventListener("click", (evt) => {
-      // EaselJS's click event doesn't filter by mouse button, so a
-      // right-click on a pin would otherwise fire both this (send the
-      // robot there) and the context menu at once — ignore anything that
-      // isn't a plain left-click.
-      if (evt?.nativeEvent && evt.nativeEvent.button !== 0) return;
-      window.NAV2D._savedWaypointClickCallback?.(wp.id);
-    });
+    marker.mouseEnabled = false;
     scene.addChild(marker);
     return { id: wp.id, marker };
   });

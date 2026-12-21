@@ -105,11 +105,6 @@ const MapPage = () => {
   // Zones are managed on the Config page; calling the hook here just re-pushes
   // the stored zones onto the map overlay whenever the Map page (re)mounts.
   useKeepoutZones();
-  const waypointsRef = useRef(waypoints);
-  useEffect(() => {
-    waypointsRef.current = waypoints;
-  }, [waypoints]);
-
   // Draw every queued waypoint on the map, not just the single in-flight goal.
   useEffect(() => {
     window.NAV2D?.setQueuedWaypoints?.(waypointQueue);
@@ -385,20 +380,6 @@ const MapPage = () => {
       `Initial pose set: (${pose.position.x.toFixed(2)}, ${pose.position.y.toFixed(2)}) m`,
     );
   };
-
-  // Clicking a saved-waypoint pin on the map fires this — set once (not
-  // re-registered every render) and reading the latest list via a ref, the
-  // same pattern modeRef/waypointQueueRef already use in this file.
-  useEffect(() => {
-    if (!window.NAV2D) return undefined;
-    window.NAV2D._savedWaypointClickCallback = (id) => {
-      const wp = waypointsRef.current.find((w) => w.id === id);
-      if (wp) goToWaypoint(wp);
-    };
-    return () => {
-      window.NAV2D._savedWaypointClickCallback = null;
-    };
-  }, [goToWaypoint]);
 
   const deactivateMode = useCallback(() => {
     if (window.NAV2D) {
