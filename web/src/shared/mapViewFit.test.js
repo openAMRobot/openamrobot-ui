@@ -167,6 +167,18 @@ describe("map view across map messages (#123)", () => {
     expectView(viewer, FITTED);
   });
 
+  it("refits a changed grid and keeps the pan in screen pixels", () => {
+    const viewer = newViewer();
+    window.NAV2D.fitMapKeepingView(viewer, GRID);
+    viewer.shift(-0.5, 0); // 40 px right at the first map's 80 px per metre
+
+    // A new map, 10 x 6 m with its origin at (-1, -2): fitted at 40 x 50 px
+    // per metre, x = 1 * 40 = 40 and y = 300 - 2 * 50 = 200, plus the 40 px pan.
+    const next = { width: 10, height: 6, pose: { position: { x: -1, y: -2 } } };
+    window.NAV2D.fitMapKeepingView(viewer, next);
+    expectView(viewer, { x: 80, y: 200, scaleX: 40, scaleY: 50 });
+  });
+
   it("a new viewer starts from its own fitted view, not from the last viewer's pan", () => {
     const first = newViewer();
     window.NAV2D.fitMapKeepingView(first, GRID);

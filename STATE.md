@@ -658,10 +658,11 @@ fits the map from the viewer's starting position and keeps the user's pan and
 zoom since the last fit on top. With no pan or zoom the view is the same as
 before. No reset-view control is added; reloading the page gives the fitted
 view. `docs/lessons/07-ui-components.md` describes the refit.
-Evidence: Jest (6 new tests running the real ros2d.js and nav2d.js in jsdom,
+Evidence: Jest (7 new tests running the real ros2d.js and nav2d.js in jsdom,
 through the map client's change handler: an unchanged map republished after a
-pan keeps it, opposite pans cancel, a zoom is kept; with nav2d.js from main all
-6 fail; 8 mutations each fail at least one test; full suite passes); desktop
+pan keeps it, opposite pans cancel, a zoom is kept, a changed map is refitted
+with the pan kept in screen pixels; with nav2d.js from main all 7 fail; 9
+mutations each fail at least one test; full suite passes); desktop
 Chrome, Demo Mode, dev build: on main each arrow moved the map +329 px and
 -230 px one second later and the zoom reset; with the fix ◀ ◀ ▶ ▶ returned to
 the start, ▲ ▼ too, and the zoom stayed; resizing the canvas the way the
