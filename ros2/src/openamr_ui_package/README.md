@@ -13,8 +13,8 @@ build commands, run commands, ports, topics, and troubleshooting.
   relays.
 - `launch/physnode_launch.py`: starts optional map/route file-operation and
   waypoint route-following helper nodes.
-- `launch/map_server_launch.py`: deprecated compatibility launch, namespaced
-  under `ui_legacy` to avoid conflicting with the platform map server.
+- The platform owns `map_server`. This package has no launch file that starts
+  one (`launch/map_server_launch.py` is removed).
 - `launch/mapping_launch.py` (includes `gmapping_launch.py` +
   `move_base_launch.py`) and `launch/navigation_launch.py` (includes
   `move_base_launch.py` + `amcl_launch.py`): not legacy — `folders_handler.py`

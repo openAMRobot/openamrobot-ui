@@ -13,8 +13,8 @@ Current launch files:
   the launch logs explain how to configure it.
 - `physnode_launch.py`: optional helper launch for map/route file operations and
   waypoint route following.
-- `map_server_launch.py`: deprecated compatibility launch, namespaced under
-  `ui_legacy`.
+- The platform owns `map_server`; no launch file here starts one
+  (`map_server_launch.py` is removed).
 - `mapping_launch.py` (includes `gmapping_launch.py` + `move_base_launch.py`)
   and `navigation_launch.py` (includes `move_base_launch.py` +
   `amcl_launch.py`): **not legacy** — `folders_handler.py`'s `build_map_func`/

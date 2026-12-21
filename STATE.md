@@ -43,6 +43,10 @@ ZX80 or on a robot.
   `folders_handler.py` on `main` still launches them.
 - Next step: once B1 is merged, delete the kept files in a follow-up.
 - Evidence: unit test (pure).
+- 12 Dec 2026: main `e3fe82f` merged in; marked ready for review. README
+  sections are split with #52 (B1 follow-up): this PR edits only the
+  `map_server_launch.py` entries of the package README and launch/README;
+  #52 alone edits the mapping/navigation entries and `param/README.md`.
 
 ### B3 `ui/lifecycle-read-only`
 
