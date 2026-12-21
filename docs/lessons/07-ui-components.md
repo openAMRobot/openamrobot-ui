@@ -64,6 +64,9 @@ scan, costmap, path, and trail rendering are all driven by that library
 subscribing to topics on its own, outside React's state — `Map.jsx` doesn't
 re-render when new map data arrives. The zoom and pan buttons in the map
 corner call `ROS2D.ZoomView`/`canvas.shift()` directly on that same viewer.
+On every map message `nav2d.js` refits the map to the canvas with
+`NAV2D.fitMapKeepingView()`, which keeps the user's pan and zoom: ROS2D's own
+`scaleToDimensions()`/`shift()` pair undid each pan and reset the zoom (#123).
 
 The two things `Map.jsx` *does* do through React/ROS directly: it publishes
 once, on connect, to `AppConfig.WP_REQ` (`/WP_req`) with an empty message —

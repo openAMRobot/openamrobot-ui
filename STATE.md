@@ -645,3 +645,27 @@ Evidence: Jest (3 new tests, checking the badge text and tone; restoring the
 old `RobotState.jsx` fails the 2 no-pose tests, the AMCL test passes on both; a
 green no-pose badge fails 2, a blue Map-corrected badge fails 1; full suite
 passes); no robot or simulation run.
+
+## #123 Map pan and zoom kept across map messages (20 December 2026)
+
+On every map message `nav2d.js` refit the map with ROS2D's `scaleToDimensions()`
+and `shift()`, which restore the position saved by the last `shift()`. The pan
+arrows call `shift()` too, so the next map message undid each pan and added the
+map-origin shift once more: in Demo Mode (a map every 300 ms) every arrow moved
+the map the same way, off the view. The same refit reset any zoom from the
+buttons, the wheel or a pinch. The refit is now `NAV2D.fitMapKeepingView()`: it
+fits the map from the viewer's starting position and keeps the user's pan and
+zoom since the last fit on top. With no pan or zoom the view is the same as
+before. No reset-view control is added; reloading the page gives the fitted
+view. `docs/lessons/07-ui-components.md` describes the refit.
+Evidence: Jest (7 new tests running the real ros2d.js and nav2d.js in jsdom,
+through the map client's change handler: an unchanged map republished after a
+pan keeps it, opposite pans cancel, a zoom is kept, a changed map is refitted
+with the pan kept in screen pixels; with nav2d.js from main all 7 fail; 9
+mutations each fail at least one test; full suite passes); desktop
+Chrome, Demo Mode, dev build: on main each arrow moved the map +329 px and
+-230 px one second later and the zoom reset; with the fix ◀ ◀ ▶ ▶ returned to
+the start, ▲ ▼ too, and the zoom stayed; resizing the canvas the way the
+fullscreen button does (new size, then the change event) kept the pan and zoom
+and refit the scale. Real fullscreen was not entered (the browser did not allow
+it from the test tool). No robot or simulation run.

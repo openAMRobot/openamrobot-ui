@@ -160,6 +160,45 @@ window.NAV2D.checkScale = () => {
 window.NAV2D._checkScaleIntervalId = setInterval(window.NAV2D.checkScale, 100);
 
 // ------------------------------------------------------------
+// Fit the map to the canvas on every map message, keeping the user's view
+// ------------------------------------------------------------
+// ROS2D's scaleToDimensions() + shift() pair restores the position saved by the
+// previous shift(). The pan arrows call shift() too, so the next map message
+// undid each pan and added the map-origin shift once more, whichever arrow was
+// pressed, and it reset any zoom (#123). Here the fitted view is worked out from
+// the viewer's own starting position instead, and the user's pan and zoom since
+// the last fit (any source: arrows, zoom buttons, wheel, pinch) are kept as a
+// screen-space change on top of it. With no pan or zoom the result is the same
+// as before.
+window.NAV2D.fitMapKeepingView = (viewer, grid) => {
+  const scene = viewer.scene;
+
+  // Where the scene was before the first fit (ROS2D.Viewer starts it at
+  // x = 0, y = canvas height). Kept on the scene, so a new viewer starts fresh.
+  if (!scene.mapViewBase) scene.mapViewBase = { x: scene.x, y: scene.y };
+
+  const fitted = {
+    scaleX: viewer.width / grid.width,
+    scaleY: viewer.height / grid.height,
+  };
+  fitted.x = scene.mapViewBase.x - grid.pose.position.x * fitted.scaleX;
+  fitted.y = scene.mapViewBase.y + grid.pose.position.y * fitted.scaleY;
+
+  // The user's change since the last fit: zoom factor and offset, in pixels.
+  const last = scene.mapFittedView;
+  const zoomX = last ? scene.scaleX / last.scaleX : 1;
+  const zoomY = last ? scene.scaleY / last.scaleY : 1;
+  const offsetX = last ? scene.x - zoomX * last.x : 0;
+  const offsetY = last ? scene.y - zoomY * last.y : 0;
+
+  scene.mapFittedView = fitted;
+  scene.scaleX = zoomX * fitted.scaleX;
+  scene.scaleY = zoomY * fitted.scaleY;
+  scene.x = zoomX * fitted.x + offsetX;
+  scene.y = zoomY * fitted.y + offsetY;
+};
+
+// ------------------------------------------------------------
 // Public API
 // ------------------------------------------------------------
 window.NAV2D.InitMap = (ros) => {
@@ -200,15 +239,8 @@ window.NAV2D.InitMap = (ros) => {
       // Canvas must exist here
       if (!window.NAV2D.canvas) return;
 
-      // Scale the canvas to fit the map
-      window.NAV2D.canvas.scaleToDimensions(
-        client.currentGrid.width,
-        client.currentGrid.height,
-      );
-      window.NAV2D.canvas.shift(
-        client.currentGrid.pose.position.x,
-        client.currentGrid.pose.position.y,
-      );
+      // Scale the canvas to fit the map, keeping the user's pan and zoom (#123)
+      window.NAV2D.fitMapKeepingView(window.NAV2D.canvas, client.currentGrid);
 
       // Re-draw points on map update
       const currentScene = getScene();
