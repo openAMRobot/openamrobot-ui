@@ -4,6 +4,7 @@ import { AppConfig } from "../shared/constants";
 import { subscribeAbort } from "../shared/motion/abortBus";
 import { getCommandStamp, useMotionGate } from "../shared/motion/motionGate";
 import { monotonicNowMs, toSeconds } from "../shared/motion/robotClock";
+import { goalIdKey } from "../shared/navigation/goalIdKey";
 import { evaluateRead, stampKey } from "../shared/navigation/navStatusRead";
 
 // How often the read-only navigation state is re-evaluated while connected:
@@ -134,7 +135,7 @@ const NavStatus = ({ onCancelGoal }) => {
       // the client was tracking when the link went down.
       trackedStamp.current = stampKey(latest.goal_info?.stamp);
       const id = latest.goal_info?.goal_id;
-      const key = id?.uuid?.join("-") ?? id?.id ?? "";
+      const key = goalIdKey(id?.uuid) ?? id?.id ?? "";
       const terminal = [4, 5, 6].includes(latest.status);
       if (!terminal && key && terminalGoal.current === key) return;
       if (!terminal && key && unconfirmedGoal.current?.key === key) {
@@ -161,7 +162,7 @@ const NavStatus = ({ onCancelGoal }) => {
 
     feedbackTopic.subscribe((msg) => {
       const id = msg?.goal_id;
-      const key = id?.uuid?.join("-") ?? id?.id;
+      const key = goalIdKey(id?.uuid) ?? id?.id;
       const distance = msg?.feedback?.distance_remaining;
       if (key && unconfirmedGoal.current?.key === key && Number.isFinite(distance)) {
         const { status } = unconfirmedGoal.current;

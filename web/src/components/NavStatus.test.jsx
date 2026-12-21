@@ -60,3 +60,42 @@ it("distinguishes an abort following an operator stop from an ordinary failed go
   expect(screen.getAllByText(/Aborted after Stop \(software\)/)).toHaveLength(2);
   expect(screen.queryByText(/Failed/)).toBeNull();
 });
+
+// #131: rosbridge sends goal_id.uuid (uint8[16]) as base64 text.
+describe("#131 goal ids arrive as base64 text", () => {
+  const textGoal = { uuid: "NGNPlmXnQka72ROx8Bcc/Q==" };
+  const reportText = (status, goal_id = textGoal) => {
+    const topics = mock.topicsNamed(AppConfig.NAV_STATUS_TOPIC);
+    act(() => topics[topics.length - 1].emit({ status_list: [{ status, goal_info: { goal_id } }] }));
+  };
+  const feedbackText = (distance_remaining, goal_id = textGoal) => {
+    const topics = mock.topicsNamed(AppConfig.NAV_FEEDBACK_TOPIC);
+    act(() => topics[topics.length - 1].emit({ goal_id, feedback: { distance_remaining } }));
+  };
+
+  it("shows the goal, its Cancel button and its distance", () => {
+    render(<NavStatus onCancelGoal={() => {}} />);
+    reportText(2);
+    expect(screen.getByText("Navigating")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    feedbackText(3.2);
+    expect(screen.getByText(/3\.20\s*m remaining/)).toBeTruthy();
+  });
+
+  it("ignores the distance of another goal", () => {
+    render(<NavStatus onCancelGoal={() => {}} />);
+    reportText(2);
+    feedbackText(9.5, { uuid: "BwcHBwcHBwcHBwcHBwcHBw==" });
+    expect(screen.queryByText(/m remaining/)).toBeNull();
+  });
+
+  it("writes one history line when the goal ends, also when the result repeats", () => {
+    render(<NavStatus onCancelGoal={() => {}} />);
+    reportText(2);
+    reportText(4);
+    reportText(4);
+    // The status label and one history line.
+    expect(screen.getAllByText(/Succeeded/)).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  });
+});
