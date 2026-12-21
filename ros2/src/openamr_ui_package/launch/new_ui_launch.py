@@ -77,6 +77,8 @@ ROSBRIDGE_ALLOWLIST = {
         "/robot_description",
         "/diagnostics",
         "/rosout",
+        # Reporting Mode (openamr_nav_msgs/NavigationStatus, contract v1).
+        "/navigation/status",
     ],
     "services_glob": [
         "/safety/stop_lock_engage",
