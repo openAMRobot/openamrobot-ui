@@ -655,11 +655,8 @@ the latest `/ui/map` message is refused before publishing; the bounds come from
 `OccupancyGrid.info` (origin position only: both maps on the rc.2 platform pin
 have yaw 0), and there is no check before the first map message. Gate and bounds
 are checked before any question. A manual goal that would replace an active goal
-asks first (`window.confirm`): map click, context menu, saved waypoint and Home;
-the waypoint queue and missions never ask. Because the dialog freezes the page,
-a confirmed goal waits 500 ms for a fresh released stop-lock read on its own
-subscription: an engaged sample, no live sample, Stop (software) or a disconnect
-during the wait refuses it.
+asks first: map click, context menu, saved waypoint and Home; the waypoint
+queue and missions never ask. See #127 below for the replacement question.
 Navigation card (#107): reads `/navigation/status` (allow-listed for subscribe)
 as display only. It shows the state of the goal this client was tracking when
 `task.goal_stamp` equals that goal's acceptance stamp, the message arrived within
@@ -672,5 +669,18 @@ Evidence: Jest (42 new tests; with the old `MapPage.jsx` the confirmation tests
 fail, and removing each lock-read guard fails at least one test); a phone run in
 Demo Mode on #119 (one goal per arming, short tap, pinch, outside-map refusal);
 the two-client Stop-during-question case is in the rc.2 check C run; no robot run.
-Open for main: an in-page dialog instead of `window.confirm`; refusing a rotated
-map origin; the pan-arrow drift and the top-level `navigator` in `nav2d.js`.
+Open separately: rotated map origins, pan drift (#123) and `navigator` (#122).
+
+## #127 Non-blocking replacement question (21 December 2026)
+
+On `5d4838e7` the long two-client C5 iii simulation sent a replacement in
+8 of 8 trials; the platform refused all eight. The Map page now uses an
+in-page dialog instead of blocking the browser event loop. It includes Stop
+(software). A Stop, unknown lock, lost connection, change of active goal,
+hidden page or expiry discards the request. The UI question lasts at most
+90 seconds, checked again at acceptance. Neither Resume nor reconnect accepts
+it. The additional 500 ms observation after acceptance uses local receipt time;
+it cannot establish generation time for an unstamped Boolean.
+Evidence: Jest with mock ROS and fake timers, including the 10 s and 60 s cases.
+The release owner must repeat C4/C5 in simulation before a repin. No hardware
+run or safety claim.
