@@ -24,6 +24,7 @@ import { subscribeMotionGate, useMotionGate } from "../shared/motion/motionGate"
 import { navGoalBlockedReason } from "../shared/motion/navGoalGate";
 import { hasBounds, isPoseInside } from "../shared/map/mapBounds";
 import { awaitConfirmedRelease } from "../shared/map/confirmedLockCheck";
+import { goalIdKey } from "../shared/navigation/goalIdKey";
 
 const INITIAL_POSE_COV = [
   0.25, 0, 0, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -200,7 +201,7 @@ const MapPage = () => {
       }
       const latest = msg.status_list[msg.status_list.length - 1];
       activeGoalRef.current = [1, 2, 3].includes(latest.status);
-      const key = latest.goal_info?.goal_id?.uuid?.join("-");
+      const key = goalIdKey(latest.goal_info?.goal_id?.uuid);
       if (!activeGoalRef.current || key !== activeKey.current) discardReplacement("active goal changed");
       activeKey.current = key;
       if (![4, 5, 6].includes(latest.status)) return;

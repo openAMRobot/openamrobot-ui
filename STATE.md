@@ -695,3 +695,29 @@ clicking a pin and another map point before and after reload published no
 Cancel on an active-goal replacement published no additional goal. The same
 browser test failed on `193c6d58`. Software test only, not Gazebo, hardware
 acceptance or safety evidence. Release selection still requires qualification.
+
+## #131 Goal ids as rosbridge sends them (22 December 2026)
+
+rosbridge sends `goal_id.uuid` (`uint8[16]`) as base64 text. The Map page
+status handler and the Navigation card (status and feedback handlers) called
+`uuid?.join("-")` on it and threw. All three now read the id through
+`goalIdKey` (`web/src/shared/navigation/goalIdKey.js`): text is kept as the
+key, a list or a typed array is joined as before. No topic, message or
+contract change. `EventRecorder`, `NotificationsWatcher` and `useRobotMetrics`
+already guard the call and are unchanged; with a text id they key by status
+only.
+
+Seen on the live stack (simulation, check runs of 21 December, #131): on
+`193c6d58` the Navigation card showed Unknown with no Cancel button and the
+replacement question stayed open when the goal ended; on `5d4838e7` a waypoint
+queue stopped after its first waypoint.
+
+Evidence: Jest with the id as text (question, goal marker, queue, card,
+distance, history) and a Chromium test with an intercepted WebSocket and the
+real roslib (`web/e2e/goal-id-text.spec.js`). Both fail on `422b4813`.
+Software tests only, not Gazebo, hardware acceptance or safety evidence. With
+this change the terminal branch of the Map page handler and most of the
+card's status handler run on the live stack for the first time since the pin
+branch began, so the release owner must repeat the two-client check with a
+queue run on this commit before a repin. `main` has the same calls and is not
+changed here.
