@@ -8,7 +8,7 @@
  *      waypoint queue never asks.
  */
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { abortUiMotion } from "../shared/motion/abortBus";
 
 import MapPage from "./MapPage";
@@ -193,36 +193,39 @@ describe("#117 point 3: a pose outside the map is refused", () => {
   });
 });
 
+const prompt = () => screen.getByRole("dialog", { name: /replace the active goal/i });
+const noPrompt = () => expect(screen.queryByRole("dialog")).toBeNull();
+const answer = (name) => fireEvent.click(within(prompt()).getByRole("button", { name }));
+const accept = () => answer("Replace goal");
+const home = () => fireEvent.click(screen.getByRole("button", { name: /go home/i }));
+
 describe("#117 point 4: replacing an active goal asks first", () => {
   it("Home asks while a goal is active; declining sends nothing", () => {
     renderMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => false);
     fireEvent.click(screen.getByRole("button", { name: /go home/i }));
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    answer("Cancel");
     expect(goalsSent()).toHaveLength(0);
 
-    window.confirm.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: /go home/i }));
+    home();
+    accept();
     liveLock(false);
     expect(goalsSent()).toHaveLength(1);
   });
 
   it("does not ask when no goal is active", () => {
     renderMap();
-    window.confirm = jest.fn(() => true);
     fireEvent.click(screen.getByRole("button", { name: /go home/i }));
-    expect(window.confirm).not.toHaveBeenCalled();
+    noPrompt();
     expect(goalsSent()).toHaveLength(1);
   });
 
   it("a map click in goal mode asks while a goal is active", () => {
     renderMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => false);
     clickSendGoal();
     act(() => window.NAV2D._poseCallback(INSIDE));
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    answer("Cancel");
     expect(goalsSent()).toHaveLength(0);
   });
 
@@ -233,9 +236,8 @@ describe("#117 point 4: replacing an active goal asks first", () => {
     );
     renderMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => false);
     act(() => window.NAV2D._savedWaypointClickCallback(42));
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    answer("Cancel");
     expect(goalsSent()).toHaveLength(0);
   });
 
@@ -243,22 +245,20 @@ describe("#117 point 4: replacing an active goal asks first", () => {
     renderMap();
     emitNavStatus(2);
     emitNavStatus(4);
-    window.confirm = jest.fn(() => false);
     fireEvent.click(screen.getByRole("button", { name: /go home/i }));
-    expect(window.confirm).not.toHaveBeenCalled();
+    noPrompt();
     expect(goalsSent()).toHaveLength(1);
   });
 
   it("the waypoint queue runs without a prompt while a goal is active", () => {
     renderMap();
-    window.confirm = jest.fn(() => false);
 
     fireEvent.click(screen.getByRole("button", { name: /add waypoint/i }));
     act(() => window.NAV2D._poseCallback(INSIDE));
     emitNavStatus(2);
     fireEvent.click(screen.getByRole("button", { name: /execute queue/i }));
 
-    expect(window.confirm).not.toHaveBeenCalled();
+    noPrompt();
     expect(goalsSent()).toHaveLength(1);
   });
 
@@ -266,22 +266,20 @@ describe("#117 point 4: replacing an active goal asks first", () => {
     renderMap();
     emitMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => true);
     clickSendGoal();
     act(() => window.NAV2D._poseCallback(OUTSIDE));
-    expect(window.confirm).not.toHaveBeenCalled();
+    noPrompt();
     expect(goalsSent()).toHaveLength(0);
     expect(window.NAV2D.arePointsSettable).toBe(true);
   });
 });
 
-describe("#117 review: a confirmed goal waits for a fresh stop-lock read", () => {
+describe("#117 review: a confirmed goal waits for a post-confirmation lock check", () => {
   const confirmHome = () => {
     renderMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => true);
     fireEvent.click(screen.getByRole("button", { name: /go home/i }));
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    accept();
   };
 
   it("is not published synchronously after OK", () => {
@@ -295,9 +293,9 @@ describe("#117 review: a confirmed goal waits for a fresh stop-lock read", () =>
     expect(goalsSent()).toHaveLength(1);
   });
 
-  it("is not published when the lock was engaged while the question was open", () => {
+  it("is not published when the lock reports engaged then released during the wait", () => {
     confirmHome();
-    // Backlog from the freeze: engaged (Stop on another client), then released again.
+    // A later release must not erase an observed Stop.
     emitLock(true);
     emitLock(false);
     liveLock(false);
@@ -343,9 +341,9 @@ describe("#117 review: a confirmed goal waits for a fresh stop-lock read", () =>
   it("goal mode: OK leaves the mode at once; the goal follows after the read", () => {
     renderMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => true);
     clickSendGoal();
     act(() => window.NAV2D._poseCallback(INSIDE));
+    accept();
     expect(window.NAV2D.arePointsSettable).toBe(false);
     expect(goalsSent()).toHaveLength(0);
     liveLock(false);
@@ -355,10 +353,129 @@ describe("#117 review: a confirmed goal waits for a fresh stop-lock read", () =>
   it("goal mode: a declined question keeps the mode armed", () => {
     renderMap();
     emitNavStatus(2);
-    window.confirm = jest.fn(() => false);
     clickSendGoal();
     act(() => window.NAV2D._poseCallback(INSIDE));
+    answer("Cancel");
     expect(window.NAV2D.arePointsSettable).toBe(true);
+    expect(goalsSent()).toHaveLength(0);
+  });
+});
+
+describe("#127 non-blocking replacement question", () => {
+  const ask = () => {
+    const view = renderMap();
+    emitNavStatus(2);
+    home();
+    expect(prompt()).toBeTruthy();
+    expect(goalsSent()).toHaveLength(0);
+    return view;
+  };
+
+  it.each([10_000, 60_000])("C5: Stop two seconds before %i ms invalidates the question even after Resume", (duration) => {
+    ask();
+    const staleButton = within(prompt()).getByRole("button", { name: "Replace goal" });
+    advance(duration - 2000);
+    expect(prompt()).toBeTruthy();
+    act(() => {
+      setLockState("locked");
+      setLockState("released");
+    });
+    noPrompt();
+    advance(2000);
+    fireEvent.click(staleButton);
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("C5 control: after 60 s without Stop only explicit confirmation sends one goal", () => {
+    ask();
+    advance(60_000);
+    expect(goalsSent()).toHaveLength(0);
+    accept();
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(1);
+  });
+
+  it("Stop on the question remains usable", () => {
+    ask();
+    answer("Stop (software)");
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /go home/i }).disabled).toBe(true);
+  });
+
+  it.each([false, true])("unknown lock drops the request (already accepted: %s)", (accepted) => {
+    ask();
+    if (accepted) accept();
+    act(() => {
+      setLockState("unknown");
+      setLockState("released");
+    });
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("an abort while the question is open cannot replay on a later release", () => {
+    ask();
+    act(() => abortUiMotion("Stop (software)"));
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("a reconnect does not restore the question or send a goal", () => {
+    const view = ask();
+    view.rerender(withRos(<MapPage />, "disconnected"));
+    view.rerender(withRos(<MapPage />));
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("expires with no automatic send", () => {
+    ask();
+    advance(90_000);
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("rejects late acceptance even before a delayed timeout runs", () => {
+    const clock = jest.spyOn(performance, "now").mockReturnValue(10);
+    ask();
+    clock.mockReturnValue(90_011);
+    accept();
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("Escape cancels the question, not the active goal", () => {
+    ask();
+    fireEvent(prompt(), new Event("cancel", { cancelable: true }));
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+    home();
+    expect(prompt()).toBeTruthy();
+  });
+
+  it("an action result while asking invalidates the replacement", () => {
+    ask();
+    emitNavStatus(4);
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("unmount drops a confirmed request before the read completes", () => {
+    const view = ask();
+    accept();
+    view.unmount();
+    liveLock(false);
     expect(goalsSent()).toHaveLength(0);
   });
 });
