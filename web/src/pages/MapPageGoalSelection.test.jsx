@@ -492,3 +492,99 @@ describe("#127 non-blocking replacement question", () => {
     expect(goalsSent()).toHaveLength(0);
   });
 });
+
+// #131: rosbridge sends goal_info.goal_id.uuid (uint8[16]) as base64 text in
+// its default JSON encoding. Every test above gives the id as a list; these
+// give it the way the live stack does.
+describe("#131 goal ids arrive as base64 text", () => {
+  const GOAL_A = "NGNPlmXnQka72ROx8Bcc/Q==";
+  const GOAL_B = "BwcHBwcHBwcHBwcHBwcHBw==";
+  const emitTextStatus = (status, uuid = GOAL_A) =>
+    act(() =>
+      mock.topicsNamed(AppConfig.NAV_STATUS_TOPIC).forEach((topic) =>
+        topic.emit({ status_list: [{ status, goal_info: { goal_id: { uuid } } }] }),
+      ),
+    );
+  const askWithTextId = () => {
+    renderMap();
+    emitTextStatus(2);
+    home();
+    expect(prompt()).toBeTruthy();
+    expect(goalsSent()).toHaveLength(0);
+  };
+
+  it("the question stays open while the same goal keeps reporting", () => {
+    askWithTextId();
+    emitTextStatus(2);
+    expect(prompt()).toBeTruthy();
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("the question closes when the goal ends, and nothing is sent", () => {
+    askWithTextId();
+    emitTextStatus(4);
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("the question closes when another goal becomes the active one", () => {
+    askWithTextId();
+    emitTextStatus(2, GOAL_B);
+    noPrompt();
+    liveLock(false);
+    expect(goalsSent()).toHaveLength(0);
+  });
+
+  it("clears the goal marker and the path once when the goal ends", () => {
+    renderMap();
+    emitTextStatus(2);
+    window.NAV2D.clearGoalPose = jest.fn();
+    window.NAV2D.clearPath = jest.fn();
+    emitTextStatus(4);
+    emitTextStatus(4);
+    expect(window.NAV2D.clearGoalPose).toHaveBeenCalledTimes(1);
+    expect(window.NAV2D.clearPath).toHaveBeenCalledTimes(1);
+  });
+
+  it("the waypoint queue goes on to the second waypoint, then ends", () => {
+    const SECOND = pose(2, 1);
+    renderMap();
+    fireEvent.click(screen.getByRole("button", { name: /add waypoint/i }));
+    act(() => window.NAV2D._poseCallback(INSIDE));
+    act(() => window.NAV2D._poseCallback(SECOND));
+    fireEvent.click(screen.getByRole("button", { name: /execute queue/i }));
+    expect(goalsSent()).toHaveLength(1);
+    expect(goalsSent()[0].pose.position).toMatchObject({ x: INSIDE.position.x, y: INSIDE.position.y });
+
+    emitTextStatus(2, GOAL_A);
+    expect(goalsSent()).toHaveLength(1);
+    emitTextStatus(4, GOAL_A);
+    noPrompt();
+    expect(goalsSent()).toHaveLength(2);
+    expect(goalsSent()[1].pose.position).toMatchObject({ x: SECOND.position.x, y: SECOND.position.y });
+    expect(screen.getByRole("button", { name: /stop queue/i })).toBeTruthy();
+
+    // A repeat of the first result must not skip the second waypoint.
+    emitTextStatus(4, GOAL_A);
+    expect(goalsSent()).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /stop queue/i })).toBeTruthy();
+
+    emitTextStatus(2, GOAL_B);
+    emitTextStatus(4, GOAL_B);
+    expect(goalsSent()).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /stop queue/i })).toBeNull();
+  });
+
+  it("the waypoint queue stops when a waypoint goal is aborted", () => {
+    renderMap();
+    fireEvent.click(screen.getByRole("button", { name: /add waypoint/i }));
+    act(() => window.NAV2D._poseCallback(INSIDE));
+    act(() => window.NAV2D._poseCallback(pose(2, 1)));
+    fireEvent.click(screen.getByRole("button", { name: /execute queue/i }));
+    emitTextStatus(2, GOAL_A);
+    emitTextStatus(6, GOAL_A);
+    expect(goalsSent()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /stop queue/i })).toBeNull();
+  });
+});
