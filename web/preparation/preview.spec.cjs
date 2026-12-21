@@ -22,22 +22,36 @@ test.afterEach(async ({ page }) => {
   expect(page.__fixtureErrors).toEqual([]);
   expect(await page.evaluate(() => window.__forbiddenCallerCount)).toBe(0);
 });
-test("telemetry fixture rejects stale data and contains no execution buttons", async ({ page }, info) => {
+test("missing data and stale data never display readiness or invented zero", async ({ page }, info) => {
   await expect(page.getByRole("note")).toContainText("FIXTURE PREVIEW");
+  await expect(page.getByRole("button", { name: "Plan fixture", exact: true })).toBeDisabled();
   await expect(page.getByRole("table")).toContainText("UNKNOWN");
-  await expect(page.getByRole("button", { name: /Plan|Execute/ })).toHaveCount(0);
   await page.getByLabel("Fixture scenario").selectOption("ready");
-  await expect(page.getByRole("table")).toContainText("0.1 rad");
   await page.getByLabel("Fixture scenario").selectOption("stale");
   await expect(page.getByRole("table")).toContainText("STALE");
   await expect(page.getByRole("table")).not.toContainText("0.1 rad");
   await page.screenshot({ path: info.outputPath("stale-telemetry.png"), fullPage: true });
 });
-test("profile selection remains synthetic and disconnect clears values", async ({ page }) => {
+test("failed planning blocks execution; preview is separately required", async ({ page }) => {
   await page.getByLabel("Fixture scenario").selectOption("ready");
-  await page.getByLabel("Fixture profile").selectOption("physical");
-  await expect(page.getByText(/Profile label:/)).toContainText("physical fixture");
-  await page.getByLabel("Fixture scenario").selectOption("disconnected");
-  await expect(page.getByRole("table")).toContainText("DISCONNECTED");
-  await expect(page.getByRole("table")).not.toContainText("0.1 rad");
+  await page.getByRole("button", { name: "Plan fixture", exact: true }).click();
+  await page.getByRole("button", { name: "Supply failed fixture plan" }).click();
+  await expect(page.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
+  await page.getByRole("button", { name: "Plan fixture", exact: true }).click();
+  await page.getByRole("button", { name: "Supply successful fixture plan" }).click();
+  await expect(page.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
+});
+test("fixture execution keeps terminal outcome distinct and reconnect never retries", async ({ page }, info) => {
+  await page.getByLabel("Fixture scenario").selectOption("ready");
+  await page.getByRole("button", { name: "Plan fixture", exact: true }).click();
+  await page.getByRole("button", { name: "Supply successful fixture plan" }).click();
+  await page.getByRole("button", { name: "Preview fixture", exact: true }).click();
+  await page.getByRole("button", { name: "Supply fixture preview" }).click();
+  await page.getByRole("button", { name: "Execute fixture locally" }).click();
+  await page.getByRole("button", { name: "Supply CANCELLED fixture result" }).click();
+  await expect(page.getByTestId("operation-state")).toContainText("outcome: CANCELLED");
+  await page.getByRole("button", { name: "Simulate disconnect" }).click();
+  await page.getByRole("button", { name: "Simulate reconnect" }).click();
+  await expect(page.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
+  await page.screenshot({ path: info.outputPath("reconnect-no-retry.png"), fullPage: true });
 });

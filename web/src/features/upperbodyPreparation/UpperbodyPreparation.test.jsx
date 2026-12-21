@@ -2,35 +2,55 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import UpperbodyPreparation from "./UpperbodyPreparation";
-const scenario = (value) => fireEvent.change(screen.getByLabelText("Fixture scenario"), { target: { value } });
+const click = (name) => fireEvent.click(screen.getByRole("button", { name, exact: true }));
+const ready = () => fireEvent.change(screen.getByLabelText("Fixture scenario"), { target: { value: "ready" } });
 
-it("starts unknown and has no manipulation controls", () => {
+it("labels fixtures and blocks commands with missing data", () => {
   render(<UpperbodyPreparation />);
   expect(screen.getByRole("note")).toHaveTextContent("FIXTURE PREVIEW");
-  expect(screen.getByRole("table")).toHaveTextContent("UNKNOWN");
+  expect(screen.getByRole("button", { name: "Plan fixture" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
   expect(screen.getByRole("table")).not.toHaveTextContent("0 rad");
-  expect(screen.queryByRole("button", { name: /Plan|Execute/ })).toBeNull();
+  expect(screen.getByRole("table")).toHaveTextContent("UNKNOWN");
 });
-it("invalidates stale and disconnected fixture positions", () => {
-  render(<UpperbodyPreparation />); scenario("ready");
-  expect(screen.getByRole("table")).toHaveTextContent("0.1 rad");
-  scenario("stale"); expect(screen.getByRole("table")).toHaveTextContent("STALE");
+it("keeps Plan, Preview and Execute separate", () => {
+  render(<UpperbodyPreparation />); ready(); click("Plan fixture");
+  click("Supply successful fixture plan");
+  expect(screen.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
+  click("Preview fixture"); click("Supply fixture preview"); click("Execute fixture locally");
+  click("Supply 50% fixture progress");
+  expect(screen.getByTestId("operation-state")).toHaveTextContent("progress: 50%");
+  click("Supply TIMED_OUT fixture result");
+  expect(screen.getByTestId("operation-state")).toHaveTextContent("outcome: TIMED_OUT");
+});
+it("failed planning never enables execution", () => {
+  render(<UpperbodyPreparation />); ready(); click("Plan fixture"); click("Supply failed fixture plan");
+  expect(screen.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
+});
+it("invalidates stale telemetry and mismatched configuration", () => {
+  render(<UpperbodyPreparation />); ready();
+  fireEvent.change(screen.getByLabelText("Fixture scenario"), { target: { value: "stale" } });
+  expect(screen.getByRole("table")).toHaveTextContent("STALE");
   expect(screen.getByRole("table")).not.toHaveTextContent("0.1 rad");
-  scenario("disconnected"); expect(screen.getByRole("table")).toHaveTextContent("DISCONNECTED");
+  fireEvent.change(screen.getByLabelText("Fixture scenario"), { target: { value: "mismatch" } });
+  expect(screen.getByRole("button", { name: "Plan fixture" })).toBeDisabled();
 });
-it("labels profile and configuration data as fixtures", () => {
-  render(<UpperbodyPreparation />); scenario("mismatch");
-  expect(screen.getByText(/Configuration\/calibration match:/)).toHaveTextContent("Mismatch");
-  fireEvent.change(screen.getByLabelText("Fixture profile"), { target: { value: "physical" } });
-  expect(screen.getByText(/Profile label:/)).toHaveTextContent("physical fixture");
-  expect(screen.getByText(/Controller status/)).toHaveTextContent("Unknown");
+it("reconnect clears plans and does not retry execution", () => {
+  render(<UpperbodyPreparation />); ready(); click("Plan fixture"); click("Supply successful fixture plan");
+  click("Preview fixture"); click("Supply fixture preview"); click("Execute fixture locally");
+  click("Simulate disconnect");
+  expect(screen.getByTestId("operation-state")).toHaveTextContent("outcome: UNKNOWN");
+  click("Simulate reconnect");
+  expect(screen.getByRole("button", { name: "Execute fixture locally" })).toBeDisabled();
 });
-it("constructs no ROS caller when fixture inputs change", () => {
+it("creates no ROS caller during fixture actions", () => {
   const previous = window.ROSLIB;
   const Topic = jest.fn(), Service = jest.fn(), ActionClient = jest.fn();
   window.ROSLIB = { Topic, Service, ActionClient };
   try {
-    render(<UpperbodyPreparation />); scenario("ready"); scenario("ownership");
-    [Topic, Service, ActionClient].forEach((caller) => expect(caller).not.toHaveBeenCalled());
+    render(<UpperbodyPreparation />); ready(); click("Plan fixture");
+    click("Supply successful fixture plan"); click("Preview fixture"); click("Supply fixture preview");
+    click("Execute fixture locally"); click("Supply SUCCEEDED fixture result");
+    for (const f of [Topic, Service, ActionClient]) expect(f).not.toHaveBeenCalled();
   } finally { window.ROSLIB = previous; }
 });
