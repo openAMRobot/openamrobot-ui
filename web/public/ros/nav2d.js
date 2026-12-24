@@ -28,7 +28,6 @@ window.NAV2D.costmapTopics = {};
 window.NAV2D.keepoutItems = [];
 window.NAV2D.queuedWaypointItems = [];
 window.NAV2D.savedWaypointItems = [];
-window.NAV2D._savedWaypointClickCallback = null;
 window.NAV2D.layerState = {
   map: true,
   costmap: false,
@@ -127,6 +126,85 @@ const composeTransforms2D = (first, second) => {
 // ------------------------------------------------------------
 // Scale watcher (prevents crash on startup)
 // ------------------------------------------------------------
+// A map click that selects a goal, robot pose or waypoint is a press, a drag
+// and a release. Multi-touch, a cancelled touch and a drag shorter than the
+// threshold are not a click and must not publish anything. navigator() below
+// uses this; mapGoalGesture.test.js covers it with mouse and touch events.
+window.NAV2D.GOAL_DRAG_THRESHOLD_PX = 8;
+window.NAV2D.createGoalGesture = ({
+  thresholdPx = window.NAV2D.GOAL_DRAG_THRESHOLD_PX,
+  onDown = () => {},
+  onDrag = () => {},
+  onComplete = () => {},
+  onCancel = () => {},
+} = {}) => {
+  let start = null;
+  let maxPx = 0;
+  let markerShown = false;
+
+  // Number of fingers on the surface for a touch event; null for a mouse.
+  const touchesOf = (event) => {
+    const native = event && event.nativeEvent;
+    const touches = native && native.touches;
+    return touches && typeof touches.length === "number" ? touches.length : null;
+  };
+
+  const reset = () => {
+    start = null;
+    maxPx = 0;
+    markerShown = false;
+  };
+
+  return {
+    down(event) {
+      const touches = touchesOf(event);
+      if (touches !== null && touches > 1) {
+        reset();
+        onCancel(event, "multi-touch");
+        return false;
+      }
+      start = { x: event.stageX, y: event.stageY };
+      maxPx = 0;
+      markerShown = false;
+      onDown(event);
+      return true;
+    },
+    move(event) {
+      if (!start) return false;
+      const touches = touchesOf(event);
+      if (touches !== null && touches > 1) {
+        reset();
+        onCancel(event, "multi-touch");
+        return false;
+      }
+      const distance = Math.hypot(event.stageX - start.x, event.stageY - start.y);
+      if (distance > maxPx) maxPx = distance;
+      if (maxPx < thresholdPx) return false;
+      markerShown = true;
+      onDrag(event);
+      return true;
+    },
+    up(event) {
+      if (!start) return false;
+      const touches = touchesOf(event);
+      const otherFingerDown = touches !== null && touches > 0;
+      const complete = !otherFingerDown && markerShown && maxPx >= thresholdPx;
+      reset();
+      if (!complete) {
+        onCancel(event, otherFingerDown ? "multi-touch" : "short");
+        return false;
+      }
+      onComplete(event);
+      return true;
+    },
+    cancel(event) {
+      const had = Boolean(start);
+      reset();
+      if (had) onCancel(event, "cancelled");
+    },
+  };
+};
+
 window.NAV2D.checkScale = () => {
   const scene = getScene();
   if (!scene) {
@@ -521,13 +599,8 @@ window.NAV2D.clearQueuedWaypoints = () => {
   window.NAV2D.setQueuedWaypoints([]);
 };
 
-// Renders named, localStorage-persisted "saved waypoints" (see
-// useSavedWaypoints.js / WaypointLibrary.jsx) as clickable pins, distinct
-// from the ephemeral client-side queue above and the backend's own
-// /WayPoints_topic markers. Clicking a pin fires
-// window.NAV2D._savedWaypointClickCallback(id) — set by whichever page owns
-// the saved-waypoints list — mirroring the existing _poseCallback pattern
-// used for map clicks.
+// Saved pins are display-only, regardless of their rendered size (#128).
+// Only the named button in WaypointLibrary selects a saved destination.
 window.NAV2D.setSavedWaypoints = (waypoints) => {
   const scene = getScene();
   if (!scene) return;
@@ -541,7 +614,7 @@ window.NAV2D.setSavedWaypoints = (waypoints) => {
   });
 
   window.NAV2D.savedWaypointItems = (waypoints || []).map((wp) => {
-    // Violet accent — a saved/interactive place, not a status or the
+    // Violet accent — a saved place, not a status or the
     // in-flight goal (amber) or queued-run waypoint (teal) markers.
     const marker = createCanvasPoint(18, { r: 139, g: 92, b: 246, a: 1 });
     marker.x = wp.x;
@@ -554,15 +627,7 @@ window.NAV2D.setSavedWaypoints = (waypoints) => {
     });
     scaleMarkerToScene(marker, scene);
     marker.visible = window.NAV2D.layerState?.waypoints !== false;
-    marker.cursor = "pointer";
-    marker.addEventListener("click", (evt) => {
-      // EaselJS's click event doesn't filter by mouse button, so a
-      // right-click on a pin would otherwise fire both this (send the
-      // robot there) and the context menu at once — ignore anything that
-      // isn't a plain left-click.
-      if (evt?.nativeEvent && evt.nativeEvent.button !== 0) return;
-      window.NAV2D._savedWaypointClickCallback?.(wp.id);
-    });
+    marker.mouseEnabled = false;
     scene.addChild(marker);
     return { id: wp.id, marker };
   });
@@ -1001,28 +1066,21 @@ const navigator = (ros) => {
   window.NAV2D.scanTopic = scanTopic;
 
   // MOUSE EVENT SECTION
-  let isMousePressed = false;
-  let isMouseMoved = false;
   let positionVectorItem = null;
   let orientationMarker = null;
 
-  const handleMouseDown = (event) => {
-    isMousePressed = true;
-    const positionItem = canvas.globalToRos(event.stageX, event.stageY);
-    positionVectorItem = new window.ROSLIB.Vector3(positionItem);
+  const clearOrientationMarker = () => {
+    if (!orientationMarker) return;
+    try {
+      canvas.removeChild(orientationMarker);
+    } catch (e) {
+      // ignore
+    }
+    orientationMarker = null;
   };
 
-  const handleMouseMove = (event) => {
-    if (!isMousePressed) return;
-    isMouseMoved = true;
-
-    if (orientationMarker) {
-      try {
-        canvas.removeChild(orientationMarker);
-      } catch (e) {
-        // ignore
-      }
-    }
+  const drawOrientationMarker = (event) => {
+    clearOrientationMarker();
 
     const currentPos = canvas.globalToRos(event.stageX, event.stageY);
     const currentPositionVectorItem = new window.ROSLIB.Vector3(currentPos);
@@ -1048,30 +1106,7 @@ const navigator = (ros) => {
     canvas.addChild(orientationMarker);
   };
 
-  const handleMouseUp = (event) => {
-    if (!isMousePressed) return;
-
-    if (!isMouseMoved) {
-      console.error("Please, set the direction of the WayPoint");
-      messageTopic.publish(
-        new window.ROSLIB.Message({
-          data: "Please, set the direction of the WayPoint",
-        }),
-      );
-      // Reset press state to avoid getting stuck
-      isMousePressed = false;
-      isMouseMoved = false;
-      return;
-    }
-
-    isMousePressed = false;
-    isMouseMoved = false;
-
-    if (!orientationMarker) {
-      console.warn("orientationMarker missing on mouse up");
-      return;
-    }
-
+  const finishGoal = (event) => {
     const goalPos = canvas.globalToRos(event.stageX, event.stageY);
     const goalPosVec3 = new window.ROSLIB.Vector3(goalPos);
     const xDelta = goalPosVec3.x - positionVectorItem.x;
@@ -1100,27 +1135,49 @@ const navigator = (ros) => {
     if (typeof window.NAV2D._poseCallback === "function") {
       window.NAV2D._poseCallback(pose);
     }
-
-    try {
-      canvas.removeChild(orientationMarker);
-    } catch (e) {
-      // ignore
-    }
-    orientationMarker = null;
+    clearOrientationMarker();
   };
 
+  const gesture = window.NAV2D.createGoalGesture({
+    onDown: (event) => {
+      const positionItem = canvas.globalToRos(event.stageX, event.stageY);
+      positionVectorItem = new window.ROSLIB.Vector3(positionItem);
+    },
+    onDrag: (event) => drawOrientationMarker(event),
+    onComplete: (event) => finishGoal(event),
+    onCancel: (event, reason) => {
+      clearOrientationMarker();
+      // A plain mouse click (no drag) keeps the existing hint. A stray touch
+      // or a drag that did not pass the threshold is ignored silently.
+      const native = event && event.nativeEvent;
+      const isTouch = Boolean(native && native.touches);
+      if (reason === "short" && !isTouch) {
+        console.error("Please, set the direction of the WayPoint");
+        messageTopic.publish(
+          new window.ROSLIB.Message({
+            data: "Please, set the direction of the WayPoint",
+          }),
+        );
+      }
+    },
+  });
+
   const handleCanvasEvent = (event, mouseEventType) => {
-    if (!window.NAV2D.arePointsSettable) return;
+    if (!window.NAV2D.arePointsSettable) {
+      // A mode that ends mid-gesture leaves no marker or latched press.
+      if (mouseEventType === "up") gesture.cancel(event);
+      return;
+    }
 
     switch (mouseEventType) {
       case "down":
-        handleMouseDown(event);
+        gesture.down(event);
         break;
       case "move":
-        handleMouseMove(event);
+        gesture.move(event);
         break;
       case "up":
-        handleMouseUp(event);
+        gesture.up(event);
         break;
       default:
         break;
@@ -1140,6 +1197,13 @@ const navigator = (ros) => {
     handleCanvasEvent(event, "up");
     canvas.removeEventListener("stagemousemove", onCanvasMove);
   });
+
+  // touchcancel never becomes stagemouseup in every browser; end the gesture here.
+  const onTouchCancel = (event) => gesture.cancel(event);
+  const domCanvas = canvas.canvas;
+  if (domCanvas && typeof domCanvas.addEventListener === "function") {
+    domCanvas.addEventListener("touchcancel", onTouchCancel);
+  }
 };
 
 const createSubscribeTopic = (ros, name, messageType, callback) => {

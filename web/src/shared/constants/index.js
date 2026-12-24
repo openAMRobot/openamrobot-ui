@@ -30,6 +30,10 @@ export const AppConfig = {
   AMCL_POSE_TOPIC: "/ui/amcl_pose",
   NAV_STATUS_TOPIC: "/ui/navigate_to_pose/status",
   NAV_FEEDBACK_TOPIC: "/navigate_to_pose/_action/feedback",
+  // Display-only navigation state read by the Navigation card after a
+  // reconnect (openamr_nav_msgs/NavigationStatus, latched 2 Hz heartbeat from
+  // the platform's navigation_status_node). See shared/navigation/navStatusRead.js.
+  NAVIGATION_STATUS_TOPIC: "/navigation/status",
   NAV_CANCEL_GOAL_SERVICE: "/navigate_to_pose/_action/cancel_goal",
   // Cancel services for the other actions the UI starts, directly
   // (compute_path_to_pose from the Route page) or through dock_trigger

@@ -645,3 +645,79 @@ Evidence: Jest (3 new tests, checking the badge text and tone; restoring the
 old `RobotState.jsx` fails the 2 no-pose tests, the AMCL test passes on both; a
 green no-pose badge fails 2, a blue Map-corrected badge fails 1; full suite
 passes); no robot or simulation run.
+
+## Map goal selection and reconnect state (19 December 2026)
+
+Map page (#117): goal mode is one-shot. It is left after one goal, on Cancel,
+on Stop (software) and on link loss. The map gesture ignores multi-touch, a
+touch cancel and drags shorter than 8 px. A pose outside the occupancy grid of
+the latest `/ui/map` message is refused before publishing; the bounds come from
+`OccupancyGrid.info` (origin position only: both maps on the rc.2 platform pin
+have yaw 0), and there is no check before the first map message. Gate and bounds
+are checked before any question. A manual goal that would replace an active goal
+asks first: map click, context menu, saved waypoint and Home; the waypoint
+queue and missions never ask. See #127 below for the replacement question.
+Navigation card (#107): reads `/navigation/status` (allow-listed for subscribe)
+as display only. It shows the state of the goal this client was tracking when
+`task.goal_stamp` equals that goal's acceptance stamp, the message arrived within
+1.5 s and its header stamp is fresh on robot time; otherwise Unknown, no
+distance. The action status topic wins once it has a state. Nothing terminal goes
+into the history, and a static test keeps the queue, missions, Blockly and dock
+standby off the topic. Matched by stamp, not goal UUID (interfaces #53).
+Same commits as the rc.2 pin candidate on `r4/rc2-pin-backport` (#119).
+Evidence: Jest (42 new tests; with the old `MapPage.jsx` the confirmation tests
+fail, and removing each lock-read guard fails at least one test); a phone run in
+Demo Mode on #119 (one goal per arming, short tap, pinch, outside-map refusal);
+the two-client Stop-during-question case is in the rc.2 check C run; no robot run.
+Open separately: rotated map origins, pan drift (#123) and `navigator` (#122).
+
+## #127 Non-blocking replacement question (21 December 2026)
+
+On `5d4838e7` the long two-client C5 iii simulation sent a replacement in
+8 of 8 trials; the platform refused all eight. The Map page now uses an
+in-page dialog instead of blocking the browser event loop. It includes Stop
+(software). A Stop, unknown lock, lost connection, change of active goal,
+hidden page or expiry discards the request. The UI question lasts at most
+90 seconds, checked again at acceptance. Neither Resume nor reconnect accepts
+it. The additional 500 ms observation after acceptance uses local receipt time;
+it cannot establish generation time for an unstamped Boolean.
+Evidence: Jest with mock ROS and fake timers, including the 10 s and 60 s cases.
+The release owner must repeat C4/C5 in simulation before a repin. No hardware
+run or safety claim.
+
+## #128 Saved waypoint pins are display-only (21 December 2026)
+
+Removed the pin click listener and the Map page's saved-pin dispatch callback.
+Use the named list button to navigate to a saved waypoint. Pin size after
+reload (#129) is unchanged. Chromium with an intercepted WebSocket, Goal off:
+clicking a pin and another map point before and after reload published no
+`/goal_pose` on the fixed build. The list button published one matching goal;
+Cancel on an active-goal replacement published no additional goal. The same
+browser test failed on `193c6d58`. Software test only, not Gazebo, hardware
+acceptance or safety evidence. Release selection still requires qualification.
+
+## #131 Goal ids as rosbridge sends them (22 December 2026)
+
+rosbridge sends `goal_id.uuid` (`uint8[16]`) as base64 text. The Map page
+status handler and the Navigation card (status and feedback handlers) called
+`uuid?.join("-")` on it and threw. All three now read the id through
+`goalIdKey` (`web/src/shared/navigation/goalIdKey.js`): text is kept as the
+key, a list or a typed array is joined as before. No topic, message or
+contract change. `EventRecorder`, `NotificationsWatcher` and `useRobotMetrics`
+already guard the call and are unchanged; with a text id they key by status
+only.
+
+Seen on the live stack (simulation, check runs of 21 December, #131): on
+`193c6d58` the Navigation card showed Unknown with no Cancel button and the
+replacement question stayed open when the goal ended; on `5d4838e7` a waypoint
+queue stopped after its first waypoint.
+
+Evidence: Jest with the id as text (question, goal marker, queue, card,
+distance, history) and a Chromium test with an intercepted WebSocket and the
+real roslib (`web/e2e/goal-id-text.spec.js`). Both fail on `422b4813`.
+Software tests only, not Gazebo, hardware acceptance or safety evidence. With
+this change the terminal branch of the Map page handler and most of the
+card's status handler run on the live stack for the first time since the pin
+branch began, so the release owner must repeat the two-client check with a
+queue run on this commit before a repin. `main` has the same calls and is not
+changed here.
