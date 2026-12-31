@@ -6,6 +6,7 @@ import { useRos, useRosStatus } from "../app/App";
 import { addEvent } from "../shared/events/eventLog";
 import { ACTION_CANCEL_SERVICES, AppConfig } from "../shared/constants";
 import { clearLocalStop, setLockState } from "../shared/motion/motionGate";
+import { setLang } from "../shared/i18n/i18n";
 
 jest.mock("../app/App", () => ({
   useRos: jest.fn(),
@@ -114,4 +115,61 @@ it("distinguishes fresh robot telemetry from a connected socket with stale telem
   act(() => setLockState("unknown"));
   expect(screen.getByText("Robot link unconfirmed")).toBeTruthy();
   expect(screen.queryByText("Connected")).toBeNull();
+});
+
+describe("battery readout without a reading (#110)", () => {
+  const batteryTopic = () => topics.find((topic) => topic.opts.name === AppConfig.BATTERY_TOPIC);
+  const publishBattery = (data) =>
+    act(() => batteryTopic().subscribe.mock.calls[0][0]({ data }));
+
+  afterEach(() => act(() => setLang("en")));
+
+  it("says No battery telemetry while the link is up and nothing has published", () => {
+    setLockState("released");
+    render(<StatusBar />);
+    expect(screen.getByText("No battery telemetry")).toBeTruthy();
+    expect(screen.queryByText("—")).toBeNull();
+    expect(screen.queryByText("Unknown")).toBeNull();
+  });
+
+  it("shows the rounded level once /battery_status publishes", () => {
+    setLockState("released");
+    render(<StatusBar />);
+    publishBattery(77.6);
+    expect(screen.getByText("78%")).toBeTruthy();
+    expect(screen.queryByText("No battery telemetry")).toBeNull();
+  });
+
+  it("says Unknown, not No battery telemetry, while offline", () => {
+    useRosStatus.mockReturnValue("disconnected");
+    setLockState("released");
+    render(<StatusBar />);
+    expect(screen.getByText("Offline")).toBeTruthy();
+    expect(screen.getByText("Unknown")).toBeTruthy();
+    expect(screen.queryByText("No battery telemetry")).toBeNull();
+    expect(screen.queryByText("—")).toBeNull();
+  });
+
+  it("says Unknown, and drops an earlier level, while the robot link is unconfirmed", () => {
+    setLockState("released");
+    render(<StatusBar />);
+    publishBattery(64);
+    expect(screen.getByText("64%")).toBeTruthy();
+    act(() => setLockState("unknown"));
+    expect(screen.getByText("Robot link unconfirmed")).toBeTruthy();
+    expect(screen.getByText("Unknown")).toBeTruthy();
+    expect(screen.queryByText("64%")).toBeNull();
+    expect(screen.queryByText("No battery telemetry")).toBeNull();
+  });
+
+  it("translates both readouts with the rest of the status bar", () => {
+    act(() => setLang("de"));
+    setLockState("released");
+    const { unmount } = render(<StatusBar />);
+    expect(screen.getByText("Keine Akkudaten")).toBeTruthy();
+    unmount();
+    useRosStatus.mockReturnValue("disconnected");
+    render(<StatusBar />);
+    expect(screen.getByText("Unbekannt")).toBeTruthy();
+  });
 });

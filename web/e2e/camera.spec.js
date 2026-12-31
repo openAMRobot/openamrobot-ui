@@ -65,3 +65,20 @@ test("camera reports an image failure and can retry", async ({ page }) => {
   await expect(camera.getByText("Image received", { exact: true })).toBeVisible();
   expect(attempts).toBe(2);
 });
+
+// #110: a stream request that stays open without a frame (left pending here)
+// fires neither load nor error, so only the viewer's own wait can say that no
+// image came.
+test("camera says no image came from a stream that never sends a frame", async ({ page }) => {
+  await page.route("http://camera-fixture.invalid:8080/stream?**", () => {});
+  await page.goto("/info");
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  const camera = page.getByRole("region", { name: "Camera viewer" });
+  await camera.getByRole("button", { name: "Start camera", exact: true }).click();
+  await expect(camera.getByText("Connecting to camera", { exact: true })).toBeVisible();
+  await expect(camera.getByText("No image received", { exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(camera.getByText(
+    "No image from RGB Sim. The camera may be off, or nothing publishes /rgb_image.",
+  )).toBeVisible();
+  await expect(camera.getByRole("button", { name: "Camera unavailable" })).toHaveCount(0);
+});

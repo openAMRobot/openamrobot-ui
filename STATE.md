@@ -645,3 +645,28 @@ Evidence: Jest (3 new tests, checking the badge text and tone; restoring the
 old `RobotState.jsx` fails the 2 no-pose tests, the AMCL test passes on both; a
 green no-pose badge fails 2, a blue Map-corrected badge fails 1; full suite
 passes); no robot or simulation run.
+
+## #110 Battery and camera without a source (30 December 2026)
+
+The status bar showed "—" for the battery in four cases: offline, robot link
+unconfirmed, connected before any message, and nothing publishing
+`/battery_status`. A dash can read as an empty battery. It now reads "No battery
+telemetry" while the link is up and no level has arrived (the wording the
+Status and Health pages already use) and "Unknown" while offline or
+unconfirmed, next to the connection label that says why; German is added for
+both, as for the rest of the status bar. The camera source dropdown is the
+operator's choice: the page has no report of which camera topics publish, so
+the metadata now says "Selected stream" instead of "Configured stream". After
+Start, a stream request that stays open without a frame fires neither load
+nor error, so the viewer waits `NO_IMAGE_AFTER_MS` (5 s) and then says "No
+image from <source>. The camera may be off, or nothing publishes <topic>."; a
+later frame still shows. `docs/lessons/07-ui-components.md` describes the wait.
+Not changed here: the battery keeps its last level if messages stop while the
+link stays up (no stale timeout); a non-finite battery value is not filtered;
+the viewer does not ask rosapi which camera topics have a publisher.
+Evidence: Jest (10 new tests and 1 extended; restoring the old `StatusBar.jsx`,
+`Camera.jsx` and `i18n.js` fails 8 of them, the other 3 pass on both and guard
+against over-reporting; 16 mutations each fail at least one test; full suite
+passes); Playwright (1 new browser test with a stream request left pending, at
+1280 x 800 and 1920 x 1200; fails with the old `Camera.jsx`, passes with the
+fix; the whole browser suite passes); no robot or simulation run.

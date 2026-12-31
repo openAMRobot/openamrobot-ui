@@ -96,6 +96,14 @@ endpoint, using `AppConfig.CAMERA_PORT` and the selected entry from
 the JPEG quality/width/height query parameters sent to `web_video_server` —
 it's a client-side stream setting, not anything published to ROS.
 
+The page has no report of which camera topics are published, so the source
+dropdown is the operator's choice and the metadata calls it the "Selected
+stream", not a running camera. After Start, a stream request that stays open
+without a frame fires neither `load` nor `error`; the viewer therefore waits
+`NO_IMAGE_AFTER_MS` (5 s) for a first frame and then says "No image from
+<source>" instead of "Connecting to camera". A frame that arrives later is
+still shown.
+
 ## Joystick — `Joystick.jsx`
 
 Sends manual velocity through `shared/motion/uiCommand.js`, the UI's only

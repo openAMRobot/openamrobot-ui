@@ -31,6 +31,8 @@ const DE = {
   Offline: "Offline",
   Error: "Fehler",
   Batt: "Akku",
+  "No battery telemetry": "Keine Akkudaten",
+  Unknown: "Unbekannt",
   "Stop (software)": "Stopp (Software)",
   Language: "Sprache",
 };

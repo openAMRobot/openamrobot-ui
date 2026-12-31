@@ -63,8 +63,16 @@ const StatusBar = () => {
   const conn = rosStatus === "connected" && !telemetryAvailable
     ? { label: "Robot link unconfirmed", color: "text-statusYellow", dot: "bg-statusYellow" }
     : CONN[rosStatus] || CONN.disconnected;
-  const pct = rosStatus !== "connected" || !telemetryAvailable || battery == null
-    ? null : Math.round(battery);
+  const linkKnown = rosStatus === "connected" && telemetryAvailable;
+  const pct = !linkKnown || battery == null ? null : Math.round(battery);
+  // Without a reading, say why instead of a dash that could pass for an empty
+  // battery (#110): with the link down or unconfirmed the page cannot know the
+  // level; with the link up, nothing has published /battery_status yet.
+  const batteryText = pct != null
+    ? `${pct}%`
+    : linkKnown
+      ? t("No battery telemetry")
+      : t("Unknown");
 
   return (
     <div className="sticky top-0 z-40 flex items-center gap-4 border-b border-borderSubtle bg-bgCard/90 px-3 py-1.5 font-[RobotoMono] backdrop-blur sm:px-4">
@@ -76,7 +84,7 @@ const StatusBar = () => {
       <div className="flex items-center gap-2">
         <span className="text-[10px] uppercase tracking-wider text-themeTextGray">{t("Batt")}</span>
         <span className={`text-xs font-semibold ${batteryColor(pct)}`}>
-          {pct == null ? "—" : `${pct}%`}
+          {batteryText}
         </span>
         <div className="hidden h-2 w-16 overflow-hidden rounded-full bg-bgSurface sm:block">
           <div
