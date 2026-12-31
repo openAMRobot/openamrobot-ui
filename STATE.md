@@ -666,7 +666,7 @@ link stays up (no stale timeout); a non-finite battery value is not filtered;
 the viewer does not ask rosapi which camera topics have a publisher.
 Evidence: Jest (10 new tests and 1 extended; restoring the old `StatusBar.jsx`,
 `Camera.jsx` and `i18n.js` fails 8 of them, the other 3 pass on both and guard
-against over-reporting; 16 mutations each fail at least one test; full suite
+against over-reporting; 15 mutations each fail at least one test; full suite
 passes); Playwright (1 new browser test with a stream request left pending, at
 1280 x 800 and 1920 x 1200; fails with the old `Camera.jsx`, passes with the
 fix; the whole browser suite passes); no robot or simulation run.
