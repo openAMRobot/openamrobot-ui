@@ -170,3 +170,76 @@ describe("Navigation card read-only state after a reconnect (#107)", () => {
     expect(mock.topicsNamed(AppConfig.NAVIGATION_STATUS_TOPIC)[0].published).toHaveLength(0);
   });
 });
+
+describe("Navigation card drops stale state across a link loss (R4)", () => {
+  it("a read shown before a link loss is not shown while the link is down or right after it returns", () => {
+    const view = render(<NavStatus />);
+    emitAction(2);
+    reconnect(view);
+    emitRead({ state: 4 });
+    expect(screen.getByText("Succeeded")).toBeTruthy();
+
+    useRosStatus.mockReturnValue("disconnected");
+    view.rerender(<NavStatus />);
+    expectUnknown();
+    expect(screen.queryByText("Succeeded")).toBeNull();
+
+    useRosStatus.mockReturnValue("connected");
+    view.rerender(<NavStatus />);
+    expectUnknown();
+    expect(screen.queryByText("Succeeded")).toBeNull();
+  });
+
+  it("a read that arrived before a link loss is not used again after the link returns", () => {
+    const view = render(<NavStatus />);
+    emitAction(2);
+    // Arrives while the action topic still says Navigating, so it is not shown;
+    // it is still inside the heartbeat window when the link comes back.
+    emitRead({ state: 4 });
+    expect(screen.getByText("Navigating")).toBeTruthy();
+
+    reconnect(view);
+    act(() => jest.advanceTimersByTime(250));
+    expectUnknown();
+    expect(screen.queryByText("Succeeded")).toBeNull();
+
+    // A fresh message after the reconnect is read as usual.
+    emitRead({ state: 4 });
+    expect(screen.getByText("Succeeded")).toBeTruthy();
+  });
+
+  it("does not subscribe while the stop lock state is unknown, and drops its subscriptions when it becomes unknown", () => {
+    setLockState("unknown");
+    const view = render(<NavStatus />);
+    expect(mock.topicsNamed(AppConfig.NAV_STATUS_TOPIC)).toHaveLength(0);
+    expect(mock.topicsNamed(AppConfig.NAVIGATION_STATUS_TOPIC)).toHaveLength(0);
+
+    act(() => setLockState("released"));
+    view.rerender(<NavStatus />);
+    emitAction(2);
+    expect(screen.getByText("Navigating")).toBeTruthy();
+
+    act(() => setLockState("unknown"));
+    view.rerender(<NavStatus />);
+    expectUnknown();
+    const names = [AppConfig.NAV_STATUS_TOPIC, AppConfig.NAV_FEEDBACK_TOPIC, AppConfig.NAVIGATION_STATUS_TOPIC];
+    names.forEach((name) => {
+      expect(mock.topicsNamed(name)).toHaveLength(1);
+      expect(mock.topicsNamed(name)[0].callbacks).toHaveLength(0);
+    });
+  });
+
+  it("an empty goal list stops tracking the goal, so a later read for it stays Unknown", () => {
+    render(<NavStatus />);
+    emitAction(2);
+    expect(screen.getByText("Navigating")).toBeTruthy();
+
+    const topics = mock.topicsNamed(AppConfig.NAV_STATUS_TOPIC);
+    act(() => topics[topics.length - 1].emit({ status_list: [] }));
+    expectUnknown();
+
+    emitRead({ state: 4 });
+    expectUnknown();
+    expect(screen.queryByText("Succeeded")).toBeNull();
+  });
+});

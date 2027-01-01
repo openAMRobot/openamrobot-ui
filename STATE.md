@@ -721,3 +721,20 @@ card's status handler run on the live stack for the first time since the pin
 branch began, so the release owner must repeat the two-client check with a
 queue run on this commit before a repin. `main` has the same calls and is not
 changed here.
+
+## Navigation card stale state across a link loss (1 January 2027)
+
+Tests only; no production code changed. Six guards in the Navigation card's
+link-loss handling had no test, and removing any of them left every test
+passing. Now pinned: a read shown before a link loss is not shown while the
+link is down or right after it returns; a `/navigation/status` message that
+arrived before the loss is not used again after the reconnect; the card does
+not subscribe while the stop lock state is unknown and drops its
+subscriptions when it becomes unknown; an empty goal list stops tracking the
+goal, so a later read for it stays Unknown; a negative `distance_remaining`
+is not shown; a zero or missing header stamp reads Unknown without a synced
+robot clock. Written on #121's head (`ec82b0a4`), to be rebased onto `main`
+once #121 merges.
+Evidence: Jest (6 new tests in `NavStatusRead.test.jsx` and
+`navStatusRead.test.js`; each of 7 deliberate breakages of those guards fails
+exactly one new test; full suite passes); no robot or simulation run.
