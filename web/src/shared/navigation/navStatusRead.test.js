@@ -85,4 +85,25 @@ describe("evaluateRead (#107)", () => {
     const noHeader = { task: { state: 4, goal_stamp: stamp(100, 5), distance_remaining: 0 } };
     expect(evaluateRead({ ...base, message: noHeader })).toEqual({ status: 0, distance: null });
   });
+
+  it("a zero or missing header stamp reads Unknown even without a synced robot clock", () => {
+    const unsynced = { ...base, robotNowS: null };
+    expect(evaluateRead({ ...unsynced, message: message(4, { headerSec: 0 }) })).toEqual({
+      status: 0,
+      distance: null,
+    });
+    const noHeader = { task: { state: 4, goal_stamp: stamp(100, 5), distance_remaining: 0 } };
+    expect(evaluateRead({ ...unsynced, message: noHeader })).toEqual({ status: 0, distance: null });
+  });
+
+  it("a negative distance is not shown; the state still is", () => {
+    expect(evaluateRead({ ...base, message: message(2, { distance: -0.5 }) })).toEqual({
+      status: 2,
+      distance: null,
+    });
+    expect(evaluateRead({ ...base, message: message(2, { distance: 0 }) })).toEqual({
+      status: 2,
+      distance: "0.00",
+    });
+  });
 });
