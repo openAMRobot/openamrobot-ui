@@ -7,6 +7,12 @@ import { resolveRosbridgeHost } from "../shared/constants/runtimeConfig";
 import { useRuntimeConfig } from "../app/App";
 import { EmptyState, LoadingSkeleton } from "../shared/ui/Dashboard";
 
+// No first frame this long after Start: say that no image came from the
+// selected stream (#110). The page has no report of which topics publish, and
+// an MJPEG request that stays open without a frame fires neither load nor
+// error, so only this wait can tell the operator.
+export const NO_IMAGE_AFTER_MS = 5000;
+
 const STREAM_PROFILES = {
   low: { quality: 25, width: 320, height: 240 },
   balanced: { quality: 45, width: 480, height: 360 },
@@ -52,6 +58,14 @@ const Camera = () => {
     stopCamera();
   }, [quality, topic, stopCamera]);
 
+  // A new stream, a first frame, an error or Stop changes status or stream, and
+  // the cleanup clears the timer, so it can only fire for the current wait.
+  useEffect(() => {
+    if (status !== "loading" || !stream) return undefined;
+    const timer = setTimeout(() => setStatus("no-image"), NO_IMAGE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [status, stream]);
+
   const openFullscreen = () => {
     if (videoSrc) window.open(videoSrc, "_blank", "noopener,noreferrer");
   };
@@ -66,6 +80,8 @@ const Camera = () => {
                 ? "bg-themeBlue"
                 : status === "error"
                 ? "bg-statusRed"
+                : status === "no-image"
+                ? "bg-themeTextGray"
                 : "bg-statusYellow"
             }`}
           />
@@ -162,6 +178,12 @@ const Camera = () => {
             <LoadingSkeleton lines={2} />
           </div>
         ) : null}
+        {status === "no-image" && (
+          <div className="absolute inset-x-8 bottom-8 rounded-xl border border-borderSubtle bg-bgCard/90 p-3 text-center text-xs text-themeTextGray backdrop-blur">
+            No image from {selectedSource?.label || topic}. The camera may be off,
+            or nothing publishes {topic}.
+          </div>
+        )}
         {status === "error" && (
           <button
             type="button"
@@ -174,13 +196,21 @@ const Camera = () => {
       </div>
       <div className="border-t border-borderSubtle px-3 py-2 text-xs text-themeTextGray">
         <p role="status" aria-live="polite">
-          {status === "idle" ? "Camera paused" : status === "loading" ? "Connecting to camera" : status === "error" ? "Camera unavailable" : "Image received"}
+          {status === "idle"
+            ? "Camera paused"
+            : status === "loading"
+            ? "Connecting to camera"
+            : status === "no-image"
+            ? "No image received"
+            : status === "error"
+            ? "Camera unavailable"
+            : "Image received"}
         </p>
         <p>Read-only image stream. Capture time and freshness are unknown; image display does not indicate robot readiness.</p>
         <details className="mt-2">
           <summary className="cursor-pointer">Camera source and metadata</summary>
           <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words">
-            <dt>Configured stream</dt><dd>{selectedSource?.label || "Unknown stream"}</dd>
+            <dt>Selected stream</dt><dd>{selectedSource?.label || "Unknown stream"}</dd>
             <dt>Image topic</dt><dd>{topic}</dd>
             <dt>Physical camera identity</dt><dd>Not reported</dd>
             <dt>Capture timestamp</dt><dd>Not reported</dd>

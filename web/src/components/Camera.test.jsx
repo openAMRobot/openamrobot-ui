@@ -1,7 +1,7 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import Camera from "./Camera";
+import Camera, { NO_IMAGE_AFTER_MS } from "./Camera";
 import { CAMERA_TOPIC_OPTIONS } from "../shared/constants";
 
 let mockConfig;
@@ -104,6 +104,9 @@ it("shows the selected topic without inventing camera identity, frame or calibra
   const source = screen.getByLabelText("Camera source");
   const readout = () => details.querySelector("dl").textContent;
   expect(readout()).toContain(source.value);
+  // The dropdown is a choice, not a report that the source is running (#110).
+  expect(readout()).toContain(`Selected stream${source.selectedOptions[0].label}`);
+  expect(readout()).not.toContain("Configured stream");
   expect(readout()).toContain("Physical camera identityNot reported");
   expect(readout()).toContain("Capture timestampNot reported");
   expect(readout()).toContain("Coordinate frameNot reported");
@@ -138,4 +141,68 @@ it.each(CAMERA_TOPIC_OPTIONS.map(({value})=>value))("keeps %s raw in the image s
  start();
  expect(image().getAttribute("src")).toBe(`http://robot-a.invalid:8080/stream?topic=${topic}&type=mjpeg&quality=45&width=480&height=360`);
  expect(image().getAttribute("src")).not.toContain("%2F");
+});
+
+describe("no image from the selected stream (#110)", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const wait = (ms) => act(() => jest.advanceTimersByTime(ms));
+  const source = () => screen.getByLabelText("Camera source");
+  const label = () => source().selectedOptions[0].label;
+
+  it("says no image came from the selected stream when no frame arrives", () => {
+    render(<Camera />);
+    start();
+    wait(NO_IMAGE_AFTER_MS - 1);
+    expect(screen.getByText("Connecting to camera")).toBeInTheDocument();
+    wait(1);
+    expect(screen.getByText("No image received")).toBeInTheDocument();
+    expect(screen.queryByText("Connecting to camera")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(`No image from ${label()}. The camera may be off, or nothing publishes ${source().value}.`),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Image received")).not.toBeInTheDocument();
+  });
+
+  it("shows a frame that arrives late", () => {
+    render(<Camera />);
+    start();
+    wait(NO_IMAGE_AFTER_MS);
+    expect(screen.getByText("No image received")).toBeInTheDocument();
+    fireEvent.load(image());
+    expect(screen.getByText("Image received")).toBeInTheDocument();
+    expect(screen.queryByText(/^No image from/)).not.toBeInTheDocument();
+  });
+
+  it("never reports no image for a stream whose first frame arrived", () => {
+    render(<Camera />);
+    start();
+    fireEvent.load(image());
+    wait(NO_IMAGE_AFTER_MS * 2);
+    expect(screen.getByText("Image received")).toBeInTheDocument();
+    expect(screen.queryByText("No image received")).not.toBeInTheDocument();
+  });
+
+  it("times each Start on its own: an earlier stream's wait does not end the new one", () => {
+    render(<Camera />);
+    start();
+    wait(NO_IMAGE_AFTER_MS - 1000);
+    const other = [...source().options].find((o) => o.value !== source().value);
+    fireEvent.change(source(), { target: { value: other.value } });
+    start();
+    wait(NO_IMAGE_AFTER_MS - 1);
+    expect(screen.getByText("Connecting to camera")).toBeInTheDocument();
+    wait(1);
+    expect(screen.getByText(`No image from ${other.label}. The camera may be off, or nothing publishes ${other.value}.`)).toBeInTheDocument();
+  });
+
+  it("stays paused after Stop: no message about an image nobody asked for", () => {
+    render(<Camera />);
+    start();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    wait(NO_IMAGE_AFTER_MS * 2);
+    expect(screen.getByText("Camera paused")).toBeInTheDocument();
+    expect(screen.queryByText("No image received")).not.toBeInTheDocument();
+  });
 });
